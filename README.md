@@ -25,6 +25,9 @@ Interfaz en espanol, ingles y portugues. Sin cuentas, sin anuncios, sin telemetr
 - **Video.** Pantalla completa, lista flotante sobre el video, captura del fotograma actual en una carpeta que tu eliges y, al terminar el ultimo video de la cola, se queda el ultimo fotograma.
 - **Rutas de red.** Abre direcciones HTTP, RTSP, RTMP y otras que FFmpeg entienda.
 - **Teclas multimedia** del teclado, y asociacion de archivos opcional desde Configuracion.
+- **Integración del Bluetooth** con los controles SMTC: los botones de «siguiente», «anterior», «pausa» y «avance/rebobinado rápido» de los auriculares.
+- **Ajustes de Búfer** permite elegir entre 3 opciones para optimización tanto en pc antiguas y modernas.
+- **Portabilidad de listas de reproducción** para quienes tienen sus músicas en nubes como dropbox, pcloud u otras les permite usar la misma lista de reproducción en varias pcs en tiempo real con su misma cuenta de la nube gracias al uso de la variable userprofile.
 
 ## Atajos de teclado
 
