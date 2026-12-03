@@ -156,6 +156,9 @@ static const TrEntry kTr[] = {
       L"The current list is not saved. Create a new list and discard it?",
       L"A lista atual n\u00e3o est\u00e1 salva. Criar uma nova lista e descart\u00e1-la?" },
     { L"Lista nueva", L"New list", L"Nova lista" },
+    { L"M\u00e1s opciones", L"More options", L"Mais op\u00e7\u00f5es" },
+    { L"M\u00e1s opciones (importar / exportar)", L"More options (import / export)", L"Mais op\u00e7\u00f5es (importar / exportar)" },
+    { L"Ocultar o mostrar las listas", L"Hide or show the lists", L"Ocultar ou mostrar as listas" },
     { L"Salida de audio desconectada: en pausa. Pulsa Play para continuar", L"Audio output disconnected: paused. Press Play to continue", L"Sa\u00edda de \u00e1udio desconectada: em pausa. Pressione Play para continuar" },
     { L"Salida desconectada: en pausa", L"Output disconnected: paused", L"Sa\u00edda desconectada: em pausa" },
     { L"B\u00fafer de audio", L"Audio buffer", L"Buffer de \u00e1udio" },
@@ -970,12 +973,12 @@ struct Decoder {
 
 // ------------------------------------------------------------ estado global
 enum { ST_STOPPED, ST_PLAYING, ST_PAUSED };
-enum { WM_APP_END = WM_APP + 1, WM_APP_ERROR, WM_APP_OPENED, WM_APP_VIDEOINFO, WM_APP_SMTC, WM_APP_CAPDONE, WM_APP_DEVCHG };
+enum { WM_APP_END = WM_APP + 1, WM_APP_ERROR, WM_APP_OPENED, WM_APP_VIDEOINFO, WM_APP_SMTC, WM_APP_CAPDONE, WM_APP_DEVCHG, WM_APP_FIXMIN };
 enum {
     ID_OPEN = 100, ID_FOLDER, ID_PREV, ID_PLAY, ID_STOP, ID_NEXT, ID_RESET,
     ID_GAIN, ID_BASS, ID_MID, ID_TREBLE, ID_LIMIT, ID_LIST,
     ID_TIME, ID_GAINTXT, ID_PEAKTXT, ID_EQTXT0, ID_EQTXT1, ID_EQTXT2,
-    ID_VOL, ID_VOLTXT, ID_MUTE, ID_PEAKON, ID_LISTBTN, ID_OUTBTN, ID_SPEED, ID_SPDRESET, ID_SPD, ID_PLLIST, ID_PLSAVE, ID_PLIMP, ID_PLEXP, ID_PLNEW, ID_ABOUT, ID_NETURL, ID_SNAP, ID_SNAPDIR, ID_SNAPOPT
+    ID_VOL, ID_VOLTXT, ID_MUTE, ID_PEAKON, ID_LISTBTN, ID_OUTBTN, ID_SPEED, ID_SPDRESET, ID_SPD, ID_PLLIST, ID_PLSAVE, ID_PLIMP, ID_PLEXP, ID_PLNEW, ID_ABOUT, ID_NETURL, ID_SNAP, ID_SNAPDIR, ID_SNAPOPT, ID_PLMORE, ID_PLCOL
 };
 static const int OUT_RATE = 48000;   // solo para el modo de respaldo y los videos sin audio
 #ifndef WAVE_FORMAT_IEEE_FLOAT
@@ -985,7 +988,9 @@ static const int OUT_RATE = 48000;   // solo para el modo de respaldo y los vide
 static HWND g_hwnd, g_list, g_gain, g_eq[3], g_limit, g_time, g_gainTxt, g_peakTxt, g_eqTxt[3];
 static HWND g_vol, g_volTxt, g_mute, g_peakChk, g_spd;
 static bool g_spdOpen = false;                 // panel de velocidad abierto
-static HWND g_plList, g_plSave, g_plImp, g_plExp, g_plNew;                // columna derecha: playlists guardadas + boton guardar
+static HWND g_plList, g_plSave, g_plImp, g_plExp, g_plNew, g_plMore, g_plCol;
+static bool g_plCollapsed = false;               // panel de listas oculto (solo queda la barra)
+static int g_expandH = 0;                       // alto de la ventana antes de ocultar la lista                // columna derecha: playlists guardadas + boton guardar
 static bool g_panelFloating = false;          // panel de listas flotante sobre el video
 static DWORD g_outMenuClosedOnBtn = 0;
 static DWORD g_optMenuClosedOnBtn = 0;         // idem para el menu de opciones de captura         // el menu de salida se cerro con un clic sobre su propio boton
@@ -1986,7 +1991,7 @@ static void fillRect(HDC dc, const RECT& r, COLORREF c) {
     DeleteObject(b);
 }
 
-enum { ICO_FILE, ICO_FOLDER, ICO_PREV, ICO_NEXT, ICO_STOP, ICO_PLAY, ICO_LIST, ICO_SPK, ICO_PAUSE, ICO_SAVE, ICO_IMPORT, ICO_EXPORT, ICO_INFO, ICO_CLOUD, ICO_FSEXIT, ICO_FSENTER, ICO_CAMERA, ICO_GEAR, ICO_NEWLIST };
+enum { ICO_FILE, ICO_FOLDER, ICO_PREV, ICO_NEXT, ICO_STOP, ICO_PLAY, ICO_LIST, ICO_SPK, ICO_PAUSE, ICO_SAVE, ICO_IMPORT, ICO_EXPORT, ICO_INFO, ICO_CLOUD, ICO_FSEXIT, ICO_FSENTER, ICO_CAMERA, ICO_GEAR, ICO_NEWLIST, ICO_MORE, ICO_CHEVD, ICO_CHEVU };
 
 static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF col) {
     SolidBrush b(Col(col));
@@ -2107,6 +2112,20 @@ static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF 
         g.DrawLine(&tp, x + s * 0.5f, y + s * (in ? 0.10f : 0.66f), x + s * 0.5f, y + s * (in ? 0.66f : 0.10f));
         PointF head[3] = { { x + s * 0.28f, y + s * (in ? 0.46f : 0.30f) }, { x + s * 0.5f, y + s * (in ? 0.68f : 0.08f) }, { x + s * 0.72f, y + s * (in ? 0.46f : 0.30f) } };
         g.DrawLines(&tp, head, 3);
+        break;
+    }
+    case ICO_MORE: {   // tres puntos verticales
+        const float r = s * 0.085f;
+        for (int i = 0; i < 3; i++) g.FillEllipse(&b, x + s * 0.5f - r, y + s * (0.22f + 0.28f * i) - r, 2 * r, 2 * r);
+        break;
+    }
+    case ICO_CHEVD:
+    case ICO_CHEVU: {
+        Pen tp(Col(col), s * 0.13f);
+        tp.SetStartCap(Gdiplus::LineCapRound); tp.SetEndCap(Gdiplus::LineCapRound); tp.SetLineJoin(Gdiplus::LineJoinRound);
+        const float a = kind == ICO_CHEVD ? 0.38f : 0.62f, c = kind == ICO_CHEVD ? 0.62f : 0.38f;
+        PointF ch[3] = { { x + s * 0.24f, y + s * a }, { x + s * 0.5f, y + s * c }, { x + s * 0.76f, y + s * a } };
+        g.DrawLines(&tp, ch, 3);
         break;
     }
     case ICO_NEWLIST: {   // hoja en blanco con esquina doblada
@@ -2287,7 +2306,9 @@ static void drawNeon(HDC dc, const DRAWITEMSTRUCT* di, RECT r, int icon, bool ic
         g.DrawPath(&pb, &p);
         g.ResetClip();
     }
-    const float s = h >= 30 ? 18.f : 16.f;
+    const UINT cid = di->CtlID;
+    const bool bigRow = cid == ID_SNAP || cid == ID_SNAPDIR || cid == ID_SNAPOPT || cid == ID_NETURL || cid == ID_ABOUT;   // fila inferior: iconos grandes
+    const float s = bigRow ? 25.f : (h >= 30 ? 18.f : 16.f);
     const float cy = y + h / 2.f;
     if (iconOnly) drawIcon(g, icon, x + (w - s) / 2, cy - s / 2, s, n.icon);
     else if (icon >= 0) drawIcon(g, icon, x + 12, cy - s / 2, s, n.icon);
@@ -2302,6 +2323,18 @@ static void drawNeon(HDC dc, const DRAWITEMSTRUCT* di, RECT r, int icon, bool ic
     }
 }
 
+static Gdiplus::Color hdrColAt(float t) {   // degradado de la barra: celeste -> rosa
+    t = std::max(0.f, std::min(1.f, t));
+    const int r0 = 184, g0 = 228, b0 = 244, r1 = 248, g1 = 200, b1 = 226;
+    return Gdiplus::Color(255, (BYTE)(r0 + (r1 - r0) * t), (BYTE)(g0 + (g1 - g0) * t), (BYTE)(b0 + (b1 - b0) * t));
+}
+// rellena (px, py, pw, ph) con el degradado que va de gx a gx+gw (coordenadas de la ventana principal)
+static void hdrGradientFill(Graphics& g, float gx, float py, float gw, float ph, float px, float pw) {
+    if (gw < 2.f) gw = 2.f;
+    Gdiplus::LinearGradientBrush lb(PointF(gx, py), PointF(gx + gw, py), hdrColAt(0.f), hdrColAt(1.f));
+    g.FillRectangle(&lb, px, py, pw, ph);
+}
+
 static void drawButton(const DRAWITEMSTRUCT* di) {
     HDC dc = di->hDC;
     RECT r = di->rcItem;
@@ -2311,20 +2344,27 @@ static void drawButton(const DRAWITEMSTRUCT* di) {
     const bool toolbar = (id >= ID_OPEN && id <= ID_NEXT) || id == ID_LISTBTN || id == ID_OUTBTN || id == ID_SPEED;
     wchar_t txt[64] = L"";
     GetWindowText(di->hwndItem, txt, 64);
-    const bool hdrBtn = id == ID_PLSAVE || id == ID_PLIMP || id == ID_PLEXP || id == ID_PLNEW;
+    const bool hdrBtn = id == ID_PLSAVE || id == ID_PLIMP || id == ID_PLEXP || id == ID_PLNEW || id == ID_PLMORE || id == ID_PLCOL;
     { Neon n0; if (!neonFor(id, n0)) fillRect(dc, r, toolbar ? C_BAND : (hdrBtn ? RGB(226, 229, 234) : C_BG)); }
     const float x = r.left + 0.5f, y = r.top + 0.5f, w = (float)(r.right - r.left) - 1.f, h = (float)(r.bottom - r.top) - 1.f;
 
     if (hdrBtn) {   // botones planos de la cabecera de playlists
         Graphics g(dc);
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        {   // fondo: el mismo degradado de la barra (se dibuja en coordenadas de la ventana principal)
+            POINT pt = { 0, 0 };
+            MapWindowPoints(di->hwndItem, g_hwnd, &pt, 1);
+            g.TranslateTransform((float)-pt.x, (float)-pt.y);
+            hdrGradientFill(g, (float)g_panelRect.left, (float)pt.y, (float)(g_panelRect.right - g_panelRect.left), (float)(r.bottom - r.top), (float)pt.x, (float)(r.right - r.left));
+            g.ResetTransform();
+        }
         if (hot || down) {
             GraphicsPath hp;
             rrPath(hp, x + 1, y + 1, w - 2, h - 2, 7.f);
-            SolidBrush hb(Col(down ? RGB(196, 201, 208) : RGB(211, 215, 221)));
+            SolidBrush hb(Col(RGB(0, 0, 0), down ? 55 : 32));
             g.FillPath(&hb, &hp);
         }
-        const int ic = id == ID_PLNEW ? ICO_NEWLIST : id == ID_PLIMP ? ICO_IMPORT : id == ID_PLEXP ? ICO_EXPORT : ICO_SAVE;
+        const int ic = id == ID_PLMORE ? ICO_MORE : id == ID_PLCOL ? (g_plCollapsed ? ICO_CHEVD : ICO_CHEVU) : id == ID_PLNEW ? ICO_NEWLIST : id == ID_PLIMP ? ICO_IMPORT : id == ID_PLEXP ? ICO_EXPORT : ICO_SAVE;
         const float is = 18.f;
         drawIcon(g, ic, x + (w - is) / 2, y + (h - is) / 2, is, id == ID_PLSAVE ? RGB(214, 48, 60) : RGB(58, 63, 71));
         g.Flush();
@@ -2383,7 +2423,8 @@ static void drawButton(const DRAWITEMSTRUCT* di) {
     else if (id == ID_ABOUT) ink = RGB(59, 130, 246);                // azul llamativo (sin exagerar) para invitar a hacer clic
     const bool iconOnly = id == ID_PREV || id == ID_NEXT || id == ID_LISTBTN || id == ID_OUTBTN || id == ID_FOLDER || id == ID_PLAY || id == ID_PLSAVE || id == ID_ABOUT || id == ID_NETURL || id == ID_SNAP || id == ID_SNAPDIR || id == ID_SNAPOPT ||
                           (g_tbCompact && (id == ID_OPEN || id == ID_STOP));
-    const float s = 18.f;
+    const bool bigRow = id == ID_SNAP || id == ID_SNAPDIR || id == ID_SNAPOPT || id == ID_NETURL || id == ID_ABOUT;
+    const float s = bigRow ? 24.f : 18.f;
     { Neon nn; if (neonFor(id, nn)) { drawNeon(dc, di, r, icon, iconOnly, txt, down, hot, toolbar, nn); return; } }
     {
         Graphics g(dc);
@@ -3108,6 +3149,20 @@ static void askAssociationFirstRun() {
 }
 
 static void showAbout();
+static DWORD g_moreMenuClosedOnBtn = 0;
+static void showMoreMenu() {   // los 3 puntos de la barra: importar y exportar
+    HMENU m = CreatePopupMenu();
+    AppendMenu(m, MF_STRING, 1, TX(L"Importar playlist (.txt)"));
+    AppendMenu(m, MF_STRING, 2, TX(L"Exportar la lista actual a .txt"));
+    RECT br;
+    GetWindowRect(g_plMore, &br);
+    SetForegroundWindow(g_hwnd);
+    const int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_LEFTALIGN | TPM_TOPALIGN, br.left, br.bottom + 2, 0, g_hwnd, nullptr);
+    DestroyMenu(m);
+    { POINT cp; GetCursorPos(&cp); if (PtInRect(&br, cp)) g_moreMenuClosedOnBtn = GetTickCount(); }
+    if (cmd == 1) PostMessage(g_hwnd, WM_COMMAND, ID_PLIMP, 0);
+    else if (cmd == 2) PostMessage(g_hwnd, WM_COMMAND, ID_PLEXP, 0);
+}
 static void showCaptureOptions() {
     HMENU m = CreatePopupMenu();
     std::wstring cur = captureDir();
@@ -3750,6 +3805,17 @@ static void moveCtl(HWND c, int x, int y, int w, int h, BOOL = TRUE) {
     SetWindowPos(c, nullptr, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
 }
 
+// ---- tamano minimo de la ventana (alto exterior). Con la lista oculta solo hace falta lo que ocupa la barra.
+static int ncHeightOf(HWND h) {
+    RECT wr, cr;
+    if (h && GetWindowRect(h, &wr) && GetClientRect(h, &cr) && cr.bottom > 0) return (int)(wr.bottom - wr.top) - (int)cr.bottom;
+    return 0;   // la ventana no tiene marco clasico: el area cliente es toda la ventana (WM_NCCALCSIZE)
+}
+static const int MIN_W = 600, MIN_H_FULL = 568;
+static const int PANEL_TOP_NOVIDEO = CAP_H + BAND_H + 8 + 96 + 4 + 22 + 30 * 2 + 38 + 54;   // y donde empieza el panel de listas (sin video)
+static int minOuterH(HWND h, bool collapsed) {
+    return collapsed ? PANEL_TOP_NOVIDEO + 36 + MARGIN + ncHeightOf(h) : MIN_H_FULL;
+}
 static bool g_childrenHidden = false;   // pantalla completa: todos los controles ocultos
 static void layout(int w, int h) {
     if (w <= 0 || h <= 0) return;
@@ -3820,7 +3886,7 @@ static void layout(int w, int h) {
 
     int y = CAP_H + BAND_H + 8;
     const int rowH = 30, sliderH = 24;
-    const int lowerH = 22 + rowH * 2 + 30 + 54;
+    const int lowerH = 22 + rowH * 2 + 38 + 54;
     const int waveH = video ? 52 : 96;
     if (video) {
         int vh = std::max(100, h - y - M - (waveH + 8) - lowerH);
@@ -3847,7 +3913,7 @@ static void layout(int w, int h) {
     moveCtl(g_limit, M, y, 190, 24, TRUE);
     moveCtl(g_peakChk, M + 200, y, 66, 24, TRUE);
     {
-        const int ibw = 32, ibh = 26, gp = 6;
+        const int ibw = 38, ibh = 34, gp = 6;
         auto bx = [&](int i) { return M + ww - (i + 1) * ibw - i * gp; };   // i = 0 es el de mas a la derecha
         moveCtl(GetDlgItem(g_hwnd, ID_ABOUT), bx(0), y - 1, ibw, ibh, TRUE);
         moveCtl(GetDlgItem(g_hwnd, ID_NETURL), bx(1), y - 1, ibw, ibh, TRUE);
@@ -3856,7 +3922,7 @@ static void layout(int w, int h) {
         moveCtl(GetDlgItem(g_hwnd, ID_SNAP), bx(4), y - 1, ibw, ibh, TRUE);
         moveCtl(g_peakTxt, M + 270, y + 2, std::max(10, ww - 270 - (5 * ibw + 4 * gp + 10)), 22, TRUE);
     }
-    y += 30;
+    y += 38;
     int cw = ww / 3;
     for (int i = 0; i < 3; i++) {
         moveCtl(g_eqTxt[i], M + 2 + i * cw, y, cw - 8, 18, TRUE);
@@ -3869,15 +3935,16 @@ static void layout(int w, int h) {
         ShowWindow(g_list, SW_HIDE);
         ShowWindow(g_plList, SW_HIDE);
         ShowWindow(g_plNew, SW_HIDE); ShowWindow(g_plSave, SW_HIDE); ShowWindow(g_plImp, SW_HIDE); ShowWindow(g_plExp, SW_HIDE);
+        ShowWindow(g_plMore, SW_HIDE); ShowWindow(g_plCol, SW_HIDE);
         g_panelRect = { 0, 0, 0, 0 };
     } else {
         RECT pr;
         if (video) {   // cuadro flotante sobre el video: lista actual + listas guardadas, pegado a la derecha
             const int fw = std::min(640, std::max(420, ww - 16));
             const int top = (int)g_videoRect.top + 8, bot = std::max(top + 190, (int)g_videoRect.bottom - 8);
-            pr = { (LONG)g_videoRect.right - 8 - fw, (LONG)top, (LONG)g_videoRect.right - 8, (LONG)bot };
+            pr = { (LONG)g_videoRect.right - 8 - fw, (LONG)top, (LONG)g_videoRect.right - 8, (LONG)(g_plCollapsed ? top + 36 : bot) };
         } else {
-            pr = { M, y, M + ww, std::max(y + 110, h - M) };
+            pr = { M, y, M + ww, g_plCollapsed ? y + 36 : std::max(y + 110, h - M) };
         }
         g_panelRect = pr;
         const int hdr = 36;
@@ -3885,22 +3952,40 @@ static void layout(int w, int h) {
         const int mid = pr.left + pw / 2;
         g_plMid = mid;
         const int lw = mid - pr.left - 1, rw = pr.right - mid - 1;
-        moveCtl(g_list, pr.left, pr.top + hdr, lw, lh, TRUE);
-        SetWindowRgn(g_list, CreateRoundRectRgn(0, -24, lw + 25, lh + 1, 24, 24), TRUE);       // redondea abajo-izquierda
-        moveCtl(g_plList, mid + 1, pr.top + hdr, rw, lh, TRUE);
-        SetWindowRgn(g_plList, CreateRoundRectRgn(-24, -24, rw + 1, lh + 1, 24, 24), TRUE);    // redondea abajo-derecha
-        {
-            const int bsz = 28, byy = pr.top + 4;   // importar | exportar | guardar, al final de la cabecera izquierda
-            int bx = mid - 10 - bsz;
-            moveCtl(g_plSave, bx, byy, bsz, bsz, TRUE); bx -= bsz + 2;
-            moveCtl(g_plExp, bx, byy, bsz, bsz, TRUE);  bx -= bsz + 2;
-            moveCtl(g_plImp, bx, byy, bsz, bsz, TRUE);  bx -= bsz + 2;
-            moveCtl(g_plNew, bx, byy, bsz, bsz, TRUE);
+        const int bsz = 28, byy = pr.top + 4;
+        {   // boton para ocultar/mostrar, justo a la derecha de la palabra "Playlist"
+            HDC tdc = GetDC(g_hwnd);
+            HGDIOBJ of = SelectObject(tdc, g_fontBold);
+            SIZE tsz = { 60, 18 };
+            GetTextExtentPoint32(tdc, L"Playlist", 8, &tsz);
+            SelectObject(tdc, of);
+            ReleaseDC(g_hwnd, tdc);
+            moveCtl(g_plCol, pr.left + 18 + tsz.cx + 4, byy, bsz, bsz, TRUE);
         }
-        ShowWindow(g_list, SW_SHOW); ShowWindow(g_plList, SW_SHOW);
-        ShowWindow(g_plNew, SW_SHOW); ShowWindow(g_plSave, SW_SHOW); ShowWindow(g_plImp, SW_SHOW); ShowWindow(g_plExp, SW_SHOW);
-        BringWindowToTop(g_list); BringWindowToTop(g_plList);
-        BringWindowToTop(g_plNew); BringWindowToTop(g_plSave); BringWindowToTop(g_plImp); BringWindowToTop(g_plExp);
+        if (g_plCollapsed) {
+            ShowWindow(g_list, SW_HIDE); ShowWindow(g_plList, SW_HIDE);
+            ShowWindow(g_plNew, SW_HIDE); ShowWindow(g_plSave, SW_HIDE); ShowWindow(g_plImp, SW_HIDE); ShowWindow(g_plExp, SW_HIDE); ShowWindow(g_plMore, SW_HIDE);
+        } else {
+            moveCtl(g_list, pr.left, pr.top + hdr, lw, lh, TRUE);
+            SetWindowRgn(g_list, CreateRoundRectRgn(0, -24, lw + 25, lh + 1, 24, 24), TRUE);       // redondea abajo-izquierda
+            moveCtl(g_plList, mid + 1, pr.top + hdr, rw, lh, TRUE);
+            SetWindowRgn(g_plList, CreateRoundRectRgn(-24, -24, rw + 1, lh + 1, 24, 24), TRUE);    // redondea abajo-derecha
+            int bx = mid - 10 - bsz;   // nueva | guardar | mas opciones (importar / exportar), al final de la cabecera izquierda
+            moveCtl(g_plMore, bx, byy, bsz, bsz, TRUE); bx -= bsz + 2;
+            moveCtl(g_plSave, bx, byy, bsz, bsz, TRUE); bx -= bsz + 2;
+            moveCtl(g_plNew, bx, byy, bsz, bsz, TRUE);
+            ShowWindow(g_plImp, SW_HIDE); ShowWindow(g_plExp, SW_HIDE);   // ahora viven en el menu de los 3 puntos
+            ShowWindow(g_list, SW_SHOW); ShowWindow(g_plList, SW_SHOW);
+            ShowWindow(g_plNew, SW_SHOW); ShowWindow(g_plSave, SW_SHOW); ShowWindow(g_plMore, SW_SHOW);
+            BringWindowToTop(g_list); BringWindowToTop(g_plList);
+            BringWindowToTop(g_plNew); BringWindowToTop(g_plSave); BringWindowToTop(g_plMore);
+        }
+        ShowWindow(g_plCol, SW_SHOW); BringWindowToTop(g_plCol);
+    }
+    // si la ventana quedo mas baja que el minimo actual (p. ej. al abrir un video con la lista oculta), se corrige
+    if (!g_fullscreen && !IsZoomed(g_hwnd)) {
+        RECT wr; GetWindowRect(g_hwnd, &wr);
+        if ((int)(wr.bottom - wr.top) < minOuterH(g_hwnd, g_plCollapsed && !video)) PostMessage(g_hwnd, WM_APP_FIXMIN, 0, 0);
     }
     if (g_hasVideo) rescaleLastFrame();
     // repintar ventana y TODOS los controles hijos: al mover/redimensionar controles Windows copia pixeles
@@ -3908,6 +3993,23 @@ static void layout(int w, int h) {
     // Mientras se estira la ventana con el mouse se pintan los hijos de inmediato (RDW_UPDATENOW): si no, Windows los
     // deja "en blanco" unos instantes hasta que le toca repintarlos.
     RedrawWindow(g_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | (g_liveSize ? RDW_UPDATENOW : 0));
+}
+
+static void setPlCollapsed(bool c) {   // oculta/muestra el panel de listas; la ventana se encoge o recupera su alto
+    if (c == g_plCollapsed) return;
+    const bool free = !g_fullscreen && !IsZoomed(g_hwnd) && !g_hasVideo.load();
+    RECT wr; GetWindowRect(g_hwnd, &wr);
+    const int curH = (int)(wr.bottom - wr.top);
+    if (c && free) g_expandH = curH;
+    g_plCollapsed = c;
+    regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"PlaylistCollapsed", c ? 1 : 0);
+    if (free) {
+        const int nh = c ? minOuterH(g_hwnd, true) : std::max(MIN_H_FULL, g_expandH);
+        SetWindowPos(g_hwnd, nullptr, 0, 0, (int)(wr.right - wr.left), nh, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    RECT cr; GetClientRect(g_hwnd, &cr);
+    layout(cr.right, cr.bottom);
+    InvalidateRect(g_hwnd, nullptr, TRUE);
 }
 
 static void showOutputMenu() {
@@ -4561,19 +4663,25 @@ static void paintAll(HDC dc, HWND hwnd, int W, int H) {
                     g.FillPath(&sb, &sp);
                 }
             }
-            SolidBrush pb(Col(C_PANEL));
-            g.FillPath(&pb, &p);
-            // cabecera
-            GraphicsPath hp;
             const float hh = 36.f;
-            hp.AddArc(x, y, 24.f, 24.f, 180, 90);
-            hp.AddArc(x + w - 24.f, y, 24.f, 24.f, 270, 90);
-            hp.AddLine(x + w, y + hh, x, y + hh);
-            hp.CloseFigure();
-            SolidBrush hb(Col(RGB(226, 229, 234)));
-            g.FillPath(&hb, &hp);
-            Pen sep(Col(RGB(205, 209, 215)), 1.f);
-            g.DrawLine(&sep, x, y + hh, x + w, y + hh);
+            Gdiplus::LinearGradientBrush gb(PointF(x, y), PointF(x + w, y), hdrColAt(0.f), hdrColAt(1.f));
+            if (g_plCollapsed) {   // oculta: la barra se redondea por completo
+                GraphicsPath cp;
+                rrPath(cp, x, y, w, hh - 1.f, 16.f);
+                g.FillPath(&gb, &cp);
+            } else {
+                SolidBrush pb(Col(C_PANEL));
+                g.FillPath(&pb, &p);
+                // cabecera: esquinas redondeadas solo arriba, unida a las listas
+                GraphicsPath hp;
+                hp.AddArc(x, y, 24.f, 24.f, 180, 90);
+                hp.AddArc(x + w - 24.f, y, 24.f, 24.f, 270, 90);
+                hp.AddLine(x + w, y + hh, x, y + hh);
+                hp.CloseFigure();
+                g.FillPath(&gb, &hp);
+                Pen sep(Col(RGB(205, 209, 215)), 1.f);
+                g.DrawLine(&sep, x, y + hh, x + w, y + hh);
+            }
             g.Flush();
         }
         RECT hr = { pr.left + 18, pr.top, (g_plMid > 0 ? g_plMid - 106 : pr.right - 10), pr.top + 36 };
@@ -4584,8 +4692,10 @@ static void paintAll(HDC dc, HWND hwnd, int W, int H) {
         if (g_plMid > 0) {
             RECT rr2 = { g_plMid + 16, pr.top, pr.right - 10, pr.top + 36 };
             DrawText(dc, TX(L"Listas Guardadas"), -1, &rr2, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-            RECT dv = { g_plMid - 1, pr.top + 1, g_plMid + 1, pr.bottom - 1 };   // division entre columnas
-            fillRect(dc, dv, RGB(205, 209, 215));
+            if (!g_plCollapsed) {   // division entre columnas: solo en el area de las listas, no en la barra
+                RECT dv = { g_plMid - 1, pr.top + 37, g_plMid + 1, pr.bottom - 1 };
+                fillRect(dc, dv, RGB(205, 209, 215));
+            }
         }
     }
 }
@@ -4902,7 +5012,7 @@ static void onTimer() {
 }
 
 // ------------------------------------------------------------ ventana "Acerca de"
-#define APP_VERSION L"1.7.25"
+#define APP_VERSION L"1.7.27"
 static const wchar_t* kAboutClass = L"MiauAbout";
 static const wchar_t* kSiteUrl = L"https://ia21.cc";
 static const wchar_t* kKofiUrl = L"https://ko-fi.com/miauapps";
@@ -5502,6 +5612,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         g_plImp = mkBtn(h, TX(L"Importar"), ID_PLIMP, 0, 28);
         g_plExp = mkBtn(h, TX(L"Exportar"), ID_PLEXP, 0, 28);
         g_plSave = mkBtn(h, TX(L"Guardar playlist"), ID_PLSAVE, 0, 28);
+        g_plMore = mkBtn(h, TX(L"M\u00e1s opciones"), ID_PLMORE, 0, 28);
+        g_plCol = mkBtn(h, TX(L"Ocultar o mostrar las listas"), ID_PLCOL, 0, 28);
         mkBtn(h, L"1.00x", ID_SPEED, 0, 80);
         mkBtn(h, L"1x", ID_SPDRESET, 0, 56);
         g_spd = mkSlider(h, ID_SPD, -100, 100, 0, 50);   // escala logaritmica: 3^(pos/100) => 0.33x .. 3x
@@ -5511,7 +5623,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         {
             HWND tip = CreateWindowEx(WS_EX_TOPMOST, TOOLTIPS_CLASS, nullptr, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0, h, nullptr, nullptr, nullptr);
             struct TipDef { int id; const wchar_t* t; } tt[] = { { ID_OPEN, TX(L"Abrir archivos") }, { ID_STOP, TX(L"Detener") }, { ID_PREV, TX(L"Anterior") }, { ID_NEXT, TX(L"Siguiente") },
-                { ID_PLSAVE, TX(L"Guardar la lista actual como playlist") }, { ID_SNAP, TX(L"Capturar fotograma") }, { ID_SNAPDIR, TX(L"Abrir carpeta de capturas") }, { ID_SNAPOPT, TX(L"Configuración") }, { ID_ABOUT, TX(L"Acerca de MiauPlayer") }, { ID_NETURL, TX(L"Abrir ruta de red (RTSP, HTTP\u2026)") }, { ID_PLNEW, TX(L"Lista nueva (vac\u00eda la lista actual)") }, { ID_PLIMP, TX(L"Importar playlist (.txt)") }, { ID_PLEXP, TX(L"Exportar la lista actual a .txt") }, { ID_FOLDER, TX(L"Abrir carpeta") }, { ID_PLAY, TX(L"Reproducir / Pausa") },
+                { ID_PLSAVE, TX(L"Guardar la lista actual como playlist") }, { ID_SNAP, TX(L"Capturar fotograma") }, { ID_SNAPDIR, TX(L"Abrir carpeta de capturas") }, { ID_SNAPOPT, TX(L"Configuración") }, { ID_ABOUT, TX(L"Acerca de MiauPlayer") }, { ID_NETURL, TX(L"Abrir ruta de red (RTSP, HTTP\u2026)") }, { ID_PLNEW, TX(L"Lista nueva (vac\u00eda la lista actual)") }, { ID_PLIMP, TX(L"Importar playlist (.txt)") }, { ID_PLEXP, TX(L"Exportar la lista actual a .txt") }, { ID_PLMORE, TX(L"M\u00e1s opciones (importar / exportar)") }, { ID_PLCOL, TX(L"Ocultar o mostrar las listas") }, { ID_FOLDER, TX(L"Abrir carpeta") }, { ID_PLAY, TX(L"Reproducir / Pausa") },
                 { ID_LISTBTN, TX(L"Lista de reproducci\u00f3n") }, { ID_OUTBTN, TX(L"Salida de audio") }, { ID_SPEED, TX(L"Velocidad de reproducci\u00f3n") } };
             if (tip)
                 for (auto& e : tt) {
@@ -5609,8 +5721,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return (LRESULT)g_brBg;
     case WM_GETMINMAXINFO: {
         MINMAXINFO* mi = (MINMAXINFO*)l;
-        mi->ptMinTrackSize.x = 600;
-        mi->ptMinTrackSize.y = 560;
+        mi->ptMinTrackSize.x = MIN_W;
+        mi->ptMinTrackSize.y = minOuterH(h, g_plCollapsed && !g_hasVideo.load());
         return 0;
     }
     case WM_ERASEBKGND:
@@ -5837,6 +5949,13 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         }
         return 0;
     case WM_APP_CAPDONE: captureDone((CapResult*)l); return 0;
+    case WM_APP_FIXMIN: {
+        if (g_fullscreen || IsZoomed(h)) return 0;
+        RECT wr; GetWindowRect(h, &wr);
+        const int need = minOuterH(h, g_plCollapsed && !g_hasVideo.load());
+        if ((int)(wr.bottom - wr.top) < need) SetWindowPos(h, nullptr, 0, 0, (int)(wr.right - wr.left), need, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+        return 0;
+    }
     case WM_APP_DEVCHG: SetTimer(h, 5, 500, nullptr); return 0;   // junta varios avisos seguidos en uno
     case WM_APP_SMTC:   // botones de SMTC: 0 Play, 1 Pause, 2 Stop, 4 FastForward, 5 Rewind, 6 Next, 7 Previous
         switch ((int)w) {
@@ -5891,6 +6010,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case ID_PLIMP: doImportPlaylist(); break;
         case ID_PLNEW: doNewList(); break;
         case ID_PLEXP: doExportCurrent(); break;
+        case ID_PLCOL: setPlCollapsed(!g_plCollapsed); break;
+        case ID_PLMORE: if (GetTickCount() - g_moreMenuClosedOnBtn > 500) showMoreMenu(); break;
         case ID_LISTBTN: g_listFloat = !g_listFloat; relayout(); break;
         case ID_PEAKON: g_peakOn = !g_peakOn.load(); InvalidateRect(g_peakChk, nullptr, FALSE); break;
         case ID_LIST:
@@ -6056,8 +6177,11 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
 
     RECT wa = { 0, 0, 1024, 728 };
     SystemParametersInfo(SPI_GETWORKAREA, 0, &wa, 0);
-    const int winW = std::min(780, (int)(wa.right - wa.left) - 16);
-    const int winH = std::min(590, (int)(wa.bottom - wa.top) - 16);
+    { DWORD cv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"PlaylistCollapsed", cv)) g_plCollapsed = cv != 0; }
+    g_expandH = MIN_H_FULL;
+    // la ventana se abre ya en el tamano minimo permitido
+    const int winW = std::min(MIN_W, (int)(wa.right - wa.left) - 16);
+    const int winH = std::min(minOuterH(nullptr, g_plCollapsed), (int)(wa.bottom - wa.top) - 16);
     const int winX = wa.left + ((wa.right - wa.left) - winW) / 2;
     const int winY = wa.top + ((wa.bottom - wa.top) - winH) / 2;
     HWND hw = CreateWindowEx(0, L"MiauPlayer", L"MiauPlayer", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,

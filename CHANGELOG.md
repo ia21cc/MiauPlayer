@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.7.27
+- Icono de ocultar/mostrar la lista invertido: flecha hacia arriba con la lista visible y hacia abajo cuando esta oculta.
+- Version MSIX: el icono del mosaico de Inicio (150x150) se veia demasiado grande porque la imagen llenaba todo el mosaico; ahora lleva margen y se ve del mismo tamano que en la version .exe.
+
+## 1.7.26
+- La ventana se abre directamente en el tamano minimo permitido (ancho y alto los calcula el programa), sin tener que reducirla a mano.
+- Barra de la lista de reproduccion renovada: degradado celeste-rosa, sin la raya divisoria dentro de la barra (se mantiene entre las listas). Importar y Exportar pasaron al menu de los tres puntos (⋮).
+- Nuevo boton junto a la palabra "Playlist" para ocultar/mostrar la lista actual y las listas guardadas. Al ocultarse, la barra queda con las esquinas completamente redondeadas y la ventana se encoge a su altura minima; al mostrarla recupera su alto. El estado se recuerda al cerrar el programa.
+- Iconos mas grandes en la fila del boton de captura (capturar, carpeta de capturas, configuracion, ruta de red y acerca de).
+
 ## 1.7.25
 - Salida de audio desconectada (auriculares o Bluetooth apagados, dispositivo retirado): la pista que suena se pone en pausa en el mismo punto, se selecciona automaticamente la salida de audio predeterminada de Windows (y se guarda como salida elegida) y se muestra un aviso. Al pulsar Play continua desde donde estaba, sin tener que buscar la salida. Si la salida elegida era la predeterminada, solo reacciona cuando se desconecta el dispositivo que se estaba usando.
 
