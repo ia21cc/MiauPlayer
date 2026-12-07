@@ -34,6 +34,7 @@ Interfaz en espanol, ingles y portugues. Sin cuentas, sin anuncios, sin telemetr
 | Tecla | Accion |
 | --- | --- |
 | `Espacio` | Reproducir / pausa |
+| Clic sobre el video | Pausa / reanudar |
 | `Izquierda` / `Derecha` | Retroceder / adelantar 5 s (con `Ctrl`, 30 s) |
 | `Arriba` / `Abajo` | Subir / bajar el volumen |
 | `M` | Silenciar |

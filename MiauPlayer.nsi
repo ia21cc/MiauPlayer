@@ -5,7 +5,7 @@
 !include "x64.nsh"
 
 !define APP "MiauPlayer"
-!define VERSION "1.7.27"
+!define VERSION "2.0"
 !define UNKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\MiauPlayer"
 Name "${APP}"
 OutFile "MiauPlayer-Setup-${VERSION}.exe"
@@ -15,7 +15,7 @@ RequestExecutionLevel admin
 SetCompressor /SOLID lzma
 SetCompressorDictSize 64
 BrandingText "MiauPlayer ${VERSION}"
-VIProductVersion "1.7.27.0"
+VIProductVersion "2.0.0.0"
 VIAddVersionKey /LANG=1034 "ProductName" "MiauPlayer"
 VIAddVersionKey /LANG=1034 "FileDescription" "Instalador de MiauPlayer"
 VIAddVersionKey /LANG=1034 "FileVersion" "${VERSION}"

@@ -17,6 +17,7 @@
 #include <commdlg.h>
 #include <shellapi.h>
 #include <shlobj.h>
+#include <shlwapi.h>
 #include <mmdeviceapi.h>
 #include <inspectable.h>
 #include <eventtoken.h>
@@ -156,9 +157,19 @@ static const TrEntry kTr[] = {
       L"The current list is not saved. Create a new list and discard it?",
       L"A lista atual n\u00e3o est\u00e1 salva. Criar uma nova lista e descart\u00e1-la?" },
     { L"Lista nueva", L"New list", L"Nova lista" },
+    { L"Volumen:", L"Volume:", L"Volume:" },
+    { L"Ajustar la ganancia", L"Adjust the gain", L"Ajustar o ganho" },
+    { L"Ganancia:", L"Gain:", L"Ganho:" },
+    { L"Ganancia", L"Gain", L"Ganho" },
+    { L"Silenciar / activar el sonido", L"Mute / unmute", L"Silenciar / ativar o som" },
+    { L"Bloquear / desbloquear la ganancia", L"Lock / unlock the gain", L"Bloquear / desbloquear o ganho" },
+    { L"Ganancia a 0 dB", L"Gain to 0 dB", L"Ganho a 0 dB" },
+    { L"Restablecer a 0 dB", L"Reset to 0 dB", L"Redefinir para 0 dB" },
+    { L"Pico: %+.1f dBFS  \u00a1satura!", L"Peak: %+.1f dBFS  clipping!", L"Pico: %+.1f dBFS  satura!" },
     { L"M\u00e1s opciones", L"More options", L"Mais op\u00e7\u00f5es" },
     { L"M\u00e1s opciones (importar / exportar)", L"More options (import / export)", L"Mais op\u00e7\u00f5es (importar / exportar)" },
     { L"Ocultar o mostrar las listas", L"Hide or show the lists", L"Ocultar ou mostrar as listas" },
+    { L"Modo oscuro de las listas", L"Dark mode for the lists", L"Modo escuro das listas" },
     { L"Salida de audio desconectada: en pausa. Pulsa Play para continuar", L"Audio output disconnected: paused. Press Play to continue", L"Sa\u00edda de \u00e1udio desconectada: em pausa. Pressione Play para continuar" },
     { L"Salida desconectada: en pausa", L"Output disconnected: paused", L"Sa\u00edda desconectada: em pausa" },
     { L"B\u00fafer de audio", L"Audio buffer", L"Buffer de \u00e1udio" },
@@ -320,6 +331,13 @@ static const TrEntry kTr[] = {
     { L"Cerrar",
       L"Close",
       L"Fechar" },
+    { L"Est\u00e1s escuchando una lista temporal sin guardar (", L"You are listening to an unsaved temporary list (", L"Voc\u00ea est\u00e1 ouvindo uma lista tempor\u00e1ria n\u00e3o salva (" },
+    { L" pistas).\n\nSi reproduces la lista guardada \u00ab", L" tracks).\n\nIf you play the saved list \u00ab", L" faixas).\n\nSe voc\u00ea reproduzir a lista salva \u00ab" },
+    { L"\u00bb, la lista actual se perder\u00e1.\n\n\u00bfContinuar?", L"\u00bb, the current list will be lost.\n\nContinue?", L"\u00bb, a lista atual ser\u00e1 perdida.\n\nContinuar?" },
+    { L"La lista \u00ab", L"The list \u00ab", L"A lista \u00ab" },
+    { L"\u00bb tiene cambios sin guardar.\n\nSi reproduces la lista guardada \u00ab", L"\u00bb has unsaved changes.\n\nIf you play the saved list \u00ab", L"\u00bb tem altera\u00e7\u00f5es n\u00e3o salvas.\n\nSe voc\u00ea reproduzir a lista salva \u00ab" },
+    { L"\u00bb, esos cambios se perder\u00e1n.\n\n\u00bfContinuar?", L"\u00bb, those changes will be lost.\n\nContinue?", L"\u00bb, essas altera\u00e7\u00f5es ser\u00e3o perdidas.\n\nContinuar?" },
+    { L"Restablecer controles", L"Reset controls", L"Redefinir controles" },
     { L"Acerca de MiauPlayer",
       L"About MiauPlayer",
       L"Sobre o MiauPlayer" },
@@ -392,6 +410,32 @@ static const TrEntry kTr[] = {
     { L"Acerca de",
       L"About",
       L"Sobre" },
+    { L"MiauGain: normalizar volumen de la lista",
+      L"MiauGain: normalize list volume",
+      L"MiauGain: normalizar volume da lista" },
+    { L"Objetivo -14 LUFS (suave y limpio)",
+      L"Target -14 LUFS (soft and clean)",
+      L"Alvo -14 LUFS (suave e limpo)" },
+    { L"Objetivo -12 LUFS (equilibrado)",
+      L"Target -12 LUFS (balanced)",
+      L"Alvo -12 LUFS (equilibrado)" },
+    { L"Sensible: bajo -26 dBFS (salta voces muy bajas)", L"Sensitive: below -26 dBFS (skips very quiet voices)", L"Sens\u00edvel: abaixo de -26 dBFS (pula vozes muito baixas)" },
+    { L"Normal: bajo -32 dBFS", L"Normal: below -32 dBFS", L"Normal: abaixo de -32 dBFS" },
+    { L"MiauSilence: saltar silencios a inicio y fin",
+      L"MiauSilence: skip silence at start and end",
+      L"MiauSilence: pular sil\u00eancio no in\u00edcio e no fim" },
+    { L"Quitar MiauGain de esta lista",
+      L"Remove MiauGain from this list",
+      L"Remover MiauGain desta lista" },
+    { L"MiauGain: lista normalizada: ",
+      L"MiauGain: list normalized: ",
+      L"MiauGain: lista normalizada: " },
+    { L"MiauGain: analizando ",
+      L"MiauGain: analyzing ",
+      L"MiauGain: analisando " },
+    { L"MiauGain: pistas analizadas: ",
+      L"MiauGain: tracks analyzed: ",
+      L"MiauGain: faixas analisadas: " },
     { L"Importar",
       L"Import",
       L"Importar" },
@@ -461,9 +505,9 @@ static const TrEntry kTr[] = {
     { L"Idioma",
       L"Language",
       L"Idioma" },
-    { L"Asociar tipos de archivo…",
-      L"Associate file types…",
-      L"Associar tipos de arquivo…" },
+    { L"Hacer de MiauPlayer mi reproductor predeterminado…",
+      L"Make MiauPlayer my default player…",
+      L"Tornar o MiauPlayer meu player padrão…" },
     { L"El idioma cambiará la próxima vez que abras MiauPlayer.",
       L"The language will change the next time you open MiauPlayer.",
       L"O idioma mudará na próxima vez que você abrir o MiauPlayer." },
@@ -479,6 +523,13 @@ static const TrEntry kTr[] = {
     { L"Informaci\u00f3n de la pista",
       L"Track information",
       L"Informa\u00e7\u00f5es da faixa" },
+    { L"Sonoridad (LUFS):", L"Loudness (LUFS):", L"Sonoridade (LUFS):" },
+    { L"Pico real (dBFS):", L"True peak (dBFS):", L"Pico real (dBFS):" },
+    { L"Ganancia de MiauGain:", L"MiauGain gain:", L"Ganho do MiauGain:" },
+    { L"Medir", L"Measure", L"Medir" },
+    { L"Volver a medir", L"Measure again", L"Medir novamente" },
+    { L"midiendo\u2026", L"measuring\u2026", L"medindo\u2026" },
+    { L"sin sonido o no medible", L"silent or not measurable", L"sem som ou n\u00e3o mensur\u00e1vel" },
     { L"El archivo ya no existe en esa ubicaci\u00f3n.",
       L"The file no longer exists at that location.",
       L"O arquivo n\u00e3o existe mais nesse local." },
@@ -556,13 +607,13 @@ static const TrEntry kTr[] = {
       L"total do arquivo" },
     { L"¿Quieres abrir tus archivos de audio y video con MiauPlayer?\n\n"
       L"Tipos de archivo: .mp3  .mp4  .ogg  .wma  .wmv  .aac  .m4a  .mpg  .mov  .mkv\n\n"
-      L"Windows te pedirá confirmar la elección. Podrás cambiarlo después en Configuración (engranaje) > Asociar tipos de archivo.",
+      L"Windows te pedirá confirmar la elección. Podrás cambiarlo después en Configuración (engranaje) > Hacer de MiauPlayer mi reproductor predeterminado.",
       L"Do you want to open your audio and video files with MiauPlayer?\n\n"
       L"File types: .mp3  .mp4  .ogg  .wma  .wmv  .aac  .m4a  .mpg  .mov  .mkv\n\n"
-      L"Windows will ask you to confirm the choice. You can change it later in Settings (gear icon) > Associate file types.",
+      L"Windows will ask you to confirm the choice. You can change it later in Settings (gear icon) > Make MiauPlayer my default player.",
       L"Deseja abrir seus arquivos de áudio e vídeo com o MiauPlayer?\n\n"
       L"Tipos de arquivo: .mp3  .mp4  .ogg  .wma  .wmv  .aac  .m4a  .mpg  .mov  .mkv\n\n"
-      L"O Windows pedirá que você confirme a escolha. Você poderá alterá-la depois em Configurações (engrenagem) > Associar tipos de arquivo." },
+      L"O Windows pedirá que você confirme a escolha. Você poderá alterá-la depois em Configurações (engrenagem) > Tornar o MiauPlayer meu player padrão." },
 };
 static std::unordered_map<std::wstring, const TrEntry*> g_trMap;
 static const wchar_t* TX(const wchar_t* es) {
@@ -973,12 +1024,12 @@ struct Decoder {
 
 // ------------------------------------------------------------ estado global
 enum { ST_STOPPED, ST_PLAYING, ST_PAUSED };
-enum { WM_APP_END = WM_APP + 1, WM_APP_ERROR, WM_APP_OPENED, WM_APP_VIDEOINFO, WM_APP_SMTC, WM_APP_CAPDONE, WM_APP_DEVCHG, WM_APP_FIXMIN };
+enum { WM_APP_END = WM_APP + 1, WM_APP_ERROR, WM_APP_OPENED, WM_APP_VIDEOINFO, WM_APP_SMTC, WM_APP_CAPDONE, WM_APP_DEVCHG, WM_APP_FIXMIN, WM_APP_META, WM_APP_MGRES, WM_APP_MGDONE, WM_APP_MGSDONE };
 enum {
     ID_OPEN = 100, ID_FOLDER, ID_PREV, ID_PLAY, ID_STOP, ID_NEXT, ID_RESET,
     ID_GAIN, ID_BASS, ID_MID, ID_TREBLE, ID_LIMIT, ID_LIST,
     ID_TIME, ID_GAINTXT, ID_PEAKTXT, ID_EQTXT0, ID_EQTXT1, ID_EQTXT2,
-    ID_VOL, ID_VOLTXT, ID_MUTE, ID_PEAKON, ID_LISTBTN, ID_OUTBTN, ID_SPEED, ID_SPDRESET, ID_SPD, ID_PLLIST, ID_PLSAVE, ID_PLIMP, ID_PLEXP, ID_PLNEW, ID_ABOUT, ID_NETURL, ID_SNAP, ID_SNAPDIR, ID_SNAPOPT, ID_PLMORE, ID_PLCOL
+    ID_VOL, ID_VOLTXT, ID_MUTE, ID_PEAKON, ID_LISTBTN, ID_OUTBTN, ID_SPEED, ID_SPDRESET, ID_SPD, ID_PLLIST, ID_PLSAVE, ID_PLIMP, ID_PLEXP, ID_PLNEW, ID_ABOUT, ID_NETURL, ID_SNAP, ID_SNAPDIR, ID_SNAPOPT, ID_PLMORE, ID_PLCOL, ID_PLEND, ID_GAINLOCK, ID_GAINPILL, ID_EQV0, ID_EQV1, ID_EQV2, ID_VOLVAL, ID_GAINLBL
 };
 static const int OUT_RATE = 48000;   // solo para el modo de respaldo y los videos sin audio
 #ifndef WAVE_FORMAT_IEEE_FLOAT
@@ -987,8 +1038,20 @@ static const int OUT_RATE = 48000;   // solo para el modo de respaldo y los vide
 
 static HWND g_hwnd, g_list, g_gain, g_eq[3], g_limit, g_time, g_gainTxt, g_peakTxt, g_eqTxt[3];
 static HWND g_vol, g_volTxt, g_mute, g_peakChk, g_spd;
+static HWND g_volVal, g_gainLbl, g_gainLock, g_gainPill, g_gainPop, g_eqBtn[3];
+static DWORD g_gainPopClosed = 0;
+static void showValTip(HWND sl);
+static void hideValTip();
+static bool g_gainLocked = false;              // (sin uso: el candado se quito; la ganancia se ajusta en una barra flotante)
+static Gdiplus::Bitmap* g_cover = nullptr;      // portada del tema actual (cuadrada, 128 px) o null
+static RECT g_coverRect = { 0, 0, 0, 0 };
+static std::wstring g_metaText;                 // "Artista - Titulo" del tema actual
+static std::atomic<int> g_metaGen(0);
+static float g_marqPos = 0.f; static int g_marqTextW = 0, g_marqAreaW = 0;   // rotulo desplazable de la barra cuando la lista esta oculta
 static bool g_spdOpen = false;                 // panel de velocidad abierto
-static HWND g_plList, g_plSave, g_plImp, g_plExp, g_plNew, g_plMore, g_plCol;
+static HWND g_plList, g_plSave, g_plImp, g_plExp, g_plNew, g_plMore, g_plCol, g_plEnd;
+static int g_plColRight = 0;   // borde derecho (x en la ventana) del boton de la flecha, donde empieza el rotulo desplazable
+static bool g_plDark = true;                    // modo oscuro de las listas (registro "PlaylistDark")
 static bool g_plCollapsed = false;               // panel de listas oculto (solo queda la barra)
 static int g_expandH = 0;                       // alto de la ventana antes de ocultar la lista                // columna derecha: playlists guardadas + boton guardar
 static bool g_panelFloating = false;          // panel de listas flotante sobre el video
@@ -996,6 +1059,7 @@ static DWORD g_outMenuClosedOnBtn = 0;
 static DWORD g_optMenuClosedOnBtn = 0;         // idem para el menu de opciones de captura         // el menu de salida se cerro con un clic sobre su propio boton
 static int g_plMid = 0;                        // x de la division entre las dos columnas (0 = sin dividir)
 static std::wstring g_loadedPl;                // nombre de la playlist cargada
+static std::vector<std::wstring> g_loadedSnap; // contenido de la lista guardada tal como se cargo/guardo (para saber si se modifico)
 static std::vector<std::wstring> g_savedNames; // nombres de las playlists guardadas (filas de la columna derecha)
 static bool g_tbCompact = false;               // barra de botones en modo compacto (ventana estrecha)
 static RECT g_spdRect = { 0, 0, 0, 0 };
@@ -1013,9 +1077,10 @@ static bool g_liveSize = false;                // la ventana se esta estirando/m
 static bool g_fsVisible = true;
 static DWORD g_fsLastMove = 0;
 static POINT g_fsLastPos = { -1, -1 };
-static int g_fsDrag = 0;        // 1 = arrastrando la barra de tiempo, 2 = arrastrando el volumen
-static int g_fsHot = 0;         // 1 play, 2 barra, 3 volumen, 4 salir, 5 deslizador de volumen
+static int g_fsDrag = 0;        // 1 = arrastrando la barra de tiempo, 2 = arrastrando el volumen, 3 = arrastrando la velocidad
+static int g_fsHot = 0;         // 1 play, 2 barra, 3 volumen, 4 salir, 5 deslizador de volumen, 6 captura, 7 velocidad
 static bool g_fsVolHover = false;
+static bool g_fsSpdHover = false;   // panel de velocidad abierto (el mouse esta sobre el icono o sobre el panel)
 static const DWORD kFsHideMs = 3000;
 static std::wstring g_toast;          // aviso breve sobre el video (pantalla completa)
 static DWORD g_toastUntil = 0;
@@ -1034,6 +1099,11 @@ static std::atomic<int> g_state(ST_STOPPED);
 static std::atomic<int> g_gen(0);            // generación de pista (invalida hilos viejos)
 static std::atomic<float> g_gainDb(0.f);
 static std::atomic<int> g_audioBuf(1);        // bufer de audio: 0 = normal (4 bloques), 1 = grande (8), 2 = muy grande (16)
+static std::atomic<bool> g_mgOn(false);       // MiauGain activo en la lista actual
+static bool g_mgManual = false;               // el usuario movio la perilla de ganancia en esta pista: el boton vuelve a decir "Ganancia"
+static std::atomic<int> g_silLvl(32);         // MiauSilence: nivel de silencio en -dBFS (26 = sensible, 32 = normal)
+static std::atomic<bool> g_silOn(false);      // MiauSilence: saltar el silencio (por debajo de -32 dBFS) al inicio y al final de las pistas
+static std::atomic<int> g_mgTarget(-12);      // objetivo de MiauGain en LUFS (-14, -12 o -10)
 static std::atomic<int> g_rgMode(1);          // ReplayGain: 0 = desactivado, 1 = pista, 2 = album
 static std::atomic<float> g_speed(1.0f);     // velocidad de reproduccion 1/3x .. 3x (el tono se conserva)
 static std::atomic<float> g_eqDb[3];
@@ -1157,7 +1227,9 @@ static inline float softLimit(float x) {
 }
 
 // ------------------------------------------------------------ hilo de audio
-struct AudioJob { std::wstring path; double start; int gen; bool paused = false; };
+struct AudioJob { std::wstring path; double start; int gen; bool paused = false; double fadeIn = 0; };
+static std::atomic<double> g_silFadeInNext(0);   // MiauSilence: fundido de entrada (s) para la proxima pista que se abre
+static std::atomic<double> g_silFadeOutAt(0);    // MiauSilence: instante (s del medio) donde empieza el silencio final; el audio baja a 0 justo ahi (0 = sin fundido)
 static std::atomic<bool> g_nextStartPaused(false);   // la proxima pista se abre ya en pausa (cambio de salida de audio)
 
 // ------------------------------------------------------------ velocidad (atempo: cambia la velocidad sin cambiar el tono)
@@ -1404,6 +1476,7 @@ static DWORD WINAPI audioThread(LPVOID p) {
     float eqCache[3] = { 1e9f, 1e9f, 1e9f };
     bool eqOn = false;
     float curG = 0.f;   // entra con un fundido corto para evitar chasquidos
+    int fadeTot = (int)(job->fadeIn * rate), fadeLeft = fadeTot;   // MiauSilence: fundido de entrada tras saltar el silencio inicial
     float peak = 0;
     double cOff = 0.0;  // correccion del contador de reproduccion del dispositivo (ver abajo)
 
@@ -1443,9 +1516,11 @@ static DWORD WINAPI audioThread(LPVOID p) {
             }
         eqOn = eqNow[0] != 0 || eqNow[1] != 0 || eqNow[2] != 0;
         const float vol = g_muted.load() ? 0.f : g_vol01.load() * g_vol01.load();
-        const float rgDb = (float)rgChosenDb(dec.rg, g_rgMode.load());   // ReplayGain del archivo (0 si no tiene o esta desactivado)
+        const float rgDb = g_mgOn.load() ? 0.f : (float)rgChosenDb(dec.rg, g_rgMode.load());   // en una lista con MiauGain se ignora ReplayGain
+          // ReplayGain del archivo (0 si no tiene o esta desactivado)
         const float tgtG = powf(10.f, (g_gainDb.load() + rgDb) / 20.f) * vol;
         const bool lim = g_limiter.load();
+        const double foAt = g_silFadeOutAt.load();
 
         for (int i = 0; i < NB; i++) {
             if (!(hdr[i].dwFlags & WHDR_DONE)) continue;
@@ -1469,6 +1544,11 @@ static DWORD WINAPI audioThread(LPVOID p) {
                 curG += (tgtG - curG) * 0.0015f;
                 if (fabsf(tgtG - curG) < 1e-4f) curG = tgtG;   // sin esto la ganancia quedaba ~0.99998 y no era exacta
                 if (curG != 1.f) { l *= curG; r *= curG; }     // a ganancia 0 dB y volumen 100% la senal pasa intacta
+                if (fadeLeft > 0) { const float f = 1.f - (float)fadeLeft / (float)fadeTot; l *= f; r *= f; fadeLeft--; }
+                if (foAt > 0) {   // fundido de salida: llega a 0 justo donde empieza el silencio final
+                    const double tm = mediaAt((double)(written + got));
+                    if (tm > foAt - 0.4) { const float f = (float)std::max(0.0, (foAt - tm) / 0.4); l *= f; r *= f; }
+                }
                 float a = std::max(fabsf(l), fabsf(r));
                 if (a > peak) peak = a;
                 if (lim) { l = softLimit(l); r = softLimit(r); }
@@ -1703,6 +1783,7 @@ static void startAudio(const std::wstring& path, double start) {
     updateMediaKeysNow();
     devTrackDefault();   // recuerda con que dispositivo predeterminado empieza esta reproduccion
     AudioJob* j = new AudioJob{ path, start, g_gen.load(), g_nextStartPaused.exchange(false) };
+    j->fadeIn = g_silFadeInNext.exchange(0.0);
     g_audioThread = CreateThread(nullptr, 0, audioThread, j, 0, nullptr);
     if (g_audioThread) SetThreadPriority(g_audioThread, THREAD_PRIORITY_ABOVE_NORMAL);
     else { delete j; g_state = ST_STOPPED; return; }
@@ -1729,10 +1810,6 @@ static std::wstring g_titleName;   // nombre del archivo actual (se dibuja en la
 static void updateTitle() {
     std::wstring t = L"MiauPlayer";
     g_titleName.clear();
-    if (g_cur >= 0 && g_cur < (int)g_playlist.size()) {
-        g_titleName = baseName(g_playlist[g_cur]);
-        t = g_titleName + L" - MiauPlayer";
-    }
     SetWindowText(g_hwnd, t.c_str());
     InvalidateRect(g_hwnd, nullptr, FALSE);
     if (g_list) InvalidateRect(g_list, nullptr, TRUE);
@@ -1766,16 +1843,120 @@ static void prefetchNext(int i) {
     if (h) { SetThreadPriority(h, THREAD_PRIORITY_LOWEST); CloseHandle(h); } else delete j;
 }
 
+// ---- autor/titulo y portada del tema actual (se leen en un hilo aparte para no frenar el inicio de la pista)
+struct MetaJob { int gen; std::wstring path; };
+struct MetaRes { int gen; std::wstring text; Gdiplus::Bitmap* cover; };
+static std::wstring nameNoExt(const std::wstring& path) {
+    std::wstring n = baseName(path);
+    const size_t d = n.find_last_of(L'.');
+    if (d != std::wstring::npos && d > 0 && n.size() - d <= 6) n.resize(d);
+    return n;
+}
+static DWORD WINAPI metaThread(LPVOID pv) {
+    MetaJob* j = (MetaJob*)pv;
+    MetaRes* r = new MetaRes{ j->gen, L"", nullptr };
+    AVFormatContext* fmt = nullptr;
+    if (openInput(&fmt, utf8(j->path)) >= 0 && fmt) {
+        if (avformat_find_stream_info(fmt, nullptr) >= 0) {
+            auto tag = [&](const char* k) -> std::wstring {
+                const AVDictionaryEntry* e = av_dict_get(fmt->metadata, k, nullptr, 0);
+                for (unsigned i = 0; !e && i < fmt->nb_streams; i++) e = av_dict_get(fmt->streams[i]->metadata, k, nullptr, 0);
+                return e && e->value ? widePath(e->value) : std::wstring();
+            };
+            std::wstring artist = tag("artist");
+            if (artist.empty()) artist = tag("album_artist");
+            if (artist.empty()) artist = tag("author");
+            const std::wstring title = tag("title");
+            if (!title.empty()) r->text = artist.empty() ? title : artist + L" - " + title;
+            for (unsigned i = 0; i < fmt->nb_streams && !r->cover; i++) {
+                AVStream* st = fmt->streams[i];
+                if (!(st->disposition & AV_DISPOSITION_ATTACHED_PIC) || st->attached_pic.size <= 0) continue;
+                IStream* is = SHCreateMemStream(st->attached_pic.data, (UINT)st->attached_pic.size);
+                if (!is) continue;
+                {
+                    Gdiplus::Bitmap src(is);
+                    if (src.GetLastStatus() == Gdiplus::Ok && src.GetWidth() > 0 && src.GetHeight() > 0) {
+                        const UINT w = src.GetWidth(), hh = src.GetHeight(), side = std::min(w, hh);
+                        Gdiplus::Bitmap* out = new Gdiplus::Bitmap(128, 128, PixelFormat32bppPARGB);
+                        {
+                            Gdiplus::Graphics gg(out);
+                            gg.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+                            gg.DrawImage(&src, Gdiplus::RectF(0, 0, 128, 128), (Gdiplus::REAL)((w - side) / 2), (Gdiplus::REAL)((hh - side) / 2),
+                                         (Gdiplus::REAL)side, (Gdiplus::REAL)side, Gdiplus::UnitPixel);
+                        }
+                        r->cover = out;
+                    }
+                }
+                is->Release();
+            }
+        }
+        closeInput(&fmt);
+    }
+    if (r->text.empty()) r->text = nameNoExt(j->path);
+    delete j;
+    if (!g_hwnd || !PostMessage(g_hwnd, WM_APP_META, 0, (LPARAM)r)) { delete r->cover; delete r; }
+    return 0;
+}
+static void startMeta(const std::wstring& path, bool live) {
+    const int gen = ++g_metaGen;
+    if (live) {   // emisoras / red: sin etiquetas, se muestra la direccion
+        g_metaText = path;
+        delete g_cover; g_cover = nullptr;
+        g_marqPos = 0.f;
+        return;
+    }
+    g_metaText = nameNoExt(path);   // provisional hasta que lleguen las etiquetas
+    g_marqPos = 0.f;
+    HANDLE h = CreateThread(nullptr, 0, metaThread, new MetaJob{ gen, path }, 0, nullptr);
+    if (h) { SetThreadPriority(h, THREAD_PRIORITY_BELOW_NORMAL); CloseHandle(h); }
+}
+
+// MiauSilence: si una pista empieza con 3 s o mas de silencio se salta todo (entra con un fundido de 0,3 s); si termina con 3 s o mas
+// de silencio, el audio baja a 0 (fundido de 0,4 s) donde empieza y pasa a la siguiente pista. Silencio = por debajo de -26 o -32 dBFS (a elegir).
+static inline float silThr() { return g_silLvl.load() == 26 ? 0.0501187f : 0.0251189f; }   // -26 dBFS o -32 dBFS (10^(-x/20))
+#define SIL_THR silThr()
+static double g_tailSkipAt = 0;          // instante (s) en que se salta al siguiente por silencio final (0 = no)
+static int g_tailGen = -1;               // forma de onda para la que ya se calculo
+static double silLeading(const std::wstring& path) {   // segundos de silencio al inicio (0 si no es solo audio)
+    if (isUrl(path)) return 0;
+    Decoder dec;
+    if (!dec.open(utf8(path), 8000, 1) || dec.noAudio) return 0;
+    for (unsigned i = 0; i < dec.fmt->nb_streams; i++) {
+        const AVStream* st = dec.fmt->streams[i];
+        if (st->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && !(st->disposition & AV_DISPOSITION_ATTACHED_PIC)) return 0;
+    }
+    std::vector<float> buf;
+    long long n = 0;
+    const long long cap = 8000LL * 180;
+    const float thr = SIL_THR;
+    for (;;) {
+        buf.clear();
+        const bool more = dec.more(buf);
+        for (float v : buf) {
+            if (fabsf(v) >= thr) return (double)n / 8000.0;
+            if (++n >= cap) return 0;   // 3 minutos sin superar el umbral: es musica muy baja, no silencio; no se toca
+        }
+        if (!more) return 0;   // todo el archivo en silencio: no se toca
+    }
+}
+static void mgOnTrack(const std::wstring& path);
 static void playIndex(int i, double start = 0) {
     if (i < 0 || i >= (int)g_playlist.size()) return;
     g_cur = i;
+    mgOnTrack(g_playlist[i]);   // MiauGain: la perilla de ganancia se mueve sola segun la pista
     g_duration = 0;
     g_status.clear();
     SendMessage(g_list, LB_SETCURSEL, i, 0);
     g_live = isUrl(g_playlist[i]);
     if (g_live) { ++g_waveGen; { Lock l(&g_waveCS); g_peaks.clear(); g_waveDone = true; } }
     else startWave(g_playlist[i]);
+    g_tailSkipAt = 0; g_tailGen = -1; g_silFadeOutAt = 0; g_silFadeInNext = 0;
+    if (start <= 0.05 && g_silOn.load() && !g_live) {   // MiauSilence: inicio con 10 s o mas de silencio
+        const double ls = silLeading(g_playlist[i]);
+        if (ls >= 3.0) { start = ls; g_silFadeInNext = 0.3; }   // se salta todo el silencio inicial (desde 3 s) y entra con un fundido de 0,3 s
+    }
     startAudio(g_playlist[i], start);
+    startMeta(g_playlist[i], g_live);
     prefetchNext(i);
     updateTitle();
     relayout();
@@ -1800,6 +1981,19 @@ static void togglePause() {
     } else if (!g_playlist.empty()) {
         playIndex(g_cur >= 0 ? g_cur : 0);
     }
+}
+
+// clic sobre el video: pausa / reanuda (solo si hay algo sonando o en pausa)
+static DWORD g_vidClickTick = 0;
+static void videoClickPause() {
+    if (g_state != ST_PLAYING && g_state != ST_PAUSED) return;
+    togglePause();
+    g_vidClickTick = GetTickCount();
+}
+// el segundo clic de un doble clic (pantalla completa) deshace la pausa que hizo el primero
+static void videoClickUndo() {
+    if (g_vidClickTick && (GetTickCount() - g_vidClickTick) <= GetDoubleClickTime() + 100 && (g_state == ST_PLAYING || g_state == ST_PAUSED)) togglePause();
+    g_vidClickTick = 0;
 }
 
 static void seekTo(double sec);
@@ -1888,6 +2082,7 @@ static int addPaths(const std::vector<std::wstring>& paths, bool autoplay = true
         g_playlist.push_back(f);
         SendMessage(g_list, LB_ADDSTRING, 0, (LPARAM)baseName(f).c_str());
     }
+    if (g_mgOn.load()) SetTimer(g_hwnd, 6, 800, nullptr);   // MiauGain: las pistas nuevas se analizan en segundo plano (espera a que termine el lote)
     if (autoplay && g_state == ST_STOPPED) playIndex(first);
     return first;
 }
@@ -1952,6 +2147,10 @@ static const COLORREF C_WAVE_PLAYED = RGB(236, 98, 92);
 static const COLORREF C_WAVE_REST = RGB(190, 68, 64);
 static const COLORREF C_WAVE_CLIP = RGB(255, 214, 102);
 static const COLORREF C_PANEL = RGB(246, 247, 249);
+static COLORREF plBg()   { return g_plDark ? RGB(18, 20, 22) : C_PANEL; }
+static COLORREF plTxt()  { return g_plDark ? RGB(228, 231, 242) : RGB(43, 47, 54); }
+static COLORREF plIco()  { return g_plDark ? RGB(214, 218, 236) : RGB(58, 63, 71); }
+static COLORREF plDiv()  { return g_plDark ? RGB(40, 43, 52) : RGB(205, 209, 215); }
 
 static const int CAP_H = 40;       // alto de la barra de titulo
 static const int BAND_H = 54;      // alto de la franja de botones
@@ -1991,7 +2190,7 @@ static void fillRect(HDC dc, const RECT& r, COLORREF c) {
     DeleteObject(b);
 }
 
-enum { ICO_FILE, ICO_FOLDER, ICO_PREV, ICO_NEXT, ICO_STOP, ICO_PLAY, ICO_LIST, ICO_SPK, ICO_PAUSE, ICO_SAVE, ICO_IMPORT, ICO_EXPORT, ICO_INFO, ICO_CLOUD, ICO_FSEXIT, ICO_FSENTER, ICO_CAMERA, ICO_GEAR, ICO_NEWLIST, ICO_MORE, ICO_CHEVD, ICO_CHEVU };
+enum { ICO_FILE, ICO_FOLDER, ICO_PREV, ICO_NEXT, ICO_STOP, ICO_PLAY, ICO_LIST, ICO_SPK, ICO_PAUSE, ICO_SAVE, ICO_IMPORT, ICO_EXPORT, ICO_INFO, ICO_CLOUD, ICO_FSEXIT, ICO_FSENTER, ICO_CAMERA, ICO_GEAR, ICO_NEWLIST, ICO_MORE, ICO_CHEVD, ICO_CHEVU, ICO_HEAD, ICO_SPKMUTE, ICO_LOCK, ICO_UNLOCK, ICO_MOON, ICO_SUN, ICO_SPEED };
 
 static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF col) {
     SolidBrush b(Col(col));
@@ -2047,6 +2246,15 @@ static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF 
         }
         Pen gp(Col(col), s * 0.14f);
         g.DrawEllipse(&gp, cx - r, cy - r, r * 2, r * 2);
+        break;
+    }
+    case ICO_SPEED: {   // velocimetro: arco abierto por abajo y aguja
+        Pen sp(Col(col), s * 0.09f);
+        sp.SetStartCap(Gdiplus::LineCapRound); sp.SetEndCap(Gdiplus::LineCapRound);
+        g.DrawArc(&sp, x + s * 0.10f, y + s * 0.14f, s * 0.80f, s * 0.80f, 150.f, 240.f);
+        const float cx = x + s * 0.50f, cy = y + s * 0.54f;
+        g.DrawLine(&sp, cx, cy, x + s * 0.73f, y + s * 0.31f);
+        g.FillEllipse(&b, cx - s * 0.07f, cy - s * 0.07f, s * 0.14f, s * 0.14f);
         break;
     }
     case ICO_CAMERA: {   // camara fotografica (contorno)
@@ -2114,6 +2322,52 @@ static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF 
         g.DrawLines(&tp, head, 3);
         break;
     }
+    case ICO_HEAD: {   // auriculares
+        Pen hp(Col(col), s * 0.11f);
+        hp.SetStartCap(Gdiplus::LineCapRound); hp.SetEndCap(Gdiplus::LineCapRound);
+        g.DrawArc(&hp, x + s * 0.14f, y + s * 0.12f, s * 0.72f, s * 0.70f, 180.f, 180.f);
+        GraphicsPath cl, cr;
+        rrPath(cl, x + s * 0.07f, y + s * 0.50f, s * 0.22f, s * 0.38f, s * 0.08f);
+        rrPath(cr, x + s * 0.71f, y + s * 0.50f, s * 0.22f, s * 0.38f, s * 0.08f);
+        g.FillPath(&b, &cl); g.FillPath(&b, &cr);
+        break;
+    }
+    case ICO_SPKMUTE: {   // bocina con barra diagonal roja
+        GraphicsPath box;
+        rrPath(box, x + s * 0.06f, y + s * 0.36f, s * 0.24f, s * 0.28f, 1.f);
+        g.FillPath(&b, &box);
+        PointF cone[4] = { { x + s * 0.28f, y + s * 0.36f }, { x + s * 0.54f, y + s * 0.14f }, { x + s * 0.54f, y + s * 0.86f }, { x + s * 0.28f, y + s * 0.64f } };
+        g.FillPolygon(&b, cone, 4);
+        Pen rp(Gdiplus::Color(255, 232, 52, 52), s * 0.12f);
+        rp.SetStartCap(Gdiplus::LineCapRound); rp.SetEndCap(Gdiplus::LineCapRound);
+        g.DrawLine(&rp, x + s * 0.62f, y + s * 0.32f, x + s * 0.94f, y + s * 0.68f);
+        g.DrawLine(&rp, x + s * 0.94f, y + s * 0.32f, x + s * 0.62f, y + s * 0.68f);
+        Pen dp(Gdiplus::Color(255, 232, 52, 52), s * 0.10f);
+        dp.SetStartCap(Gdiplus::LineCapRound); dp.SetEndCap(Gdiplus::LineCapRound);
+        g.DrawLine(&dp, x + s * 0.08f, y + s * 0.90f, x + s * 0.92f, y + s * 0.10f);
+        break;
+    }
+    case ICO_LOCK:
+    case ICO_UNLOCK: {   // candado cerrado / abierto
+        Pen sp(Col(col), s * 0.11f);
+        sp.SetStartCap(Gdiplus::LineCapRound); sp.SetEndCap(Gdiplus::LineCapRound);
+        if (kind == ICO_LOCK) {
+            g.DrawArc(&sp, x + s * 0.28f, y + s * 0.08f, s * 0.44f, s * 0.50f, 180.f, 180.f);
+            g.DrawLine(&sp, x + s * 0.28f, y + s * 0.33f, x + s * 0.28f, y + s * 0.48f);
+            g.DrawLine(&sp, x + s * 0.72f, y + s * 0.33f, x + s * 0.72f, y + s * 0.48f);
+        } else {   // el arco se levanta y queda abierto de un lado
+            g.DrawArc(&sp, x + s * 0.28f, y + s * 0.02f, s * 0.44f, s * 0.50f, 180.f, 180.f);
+            g.DrawLine(&sp, x + s * 0.28f, y + s * 0.27f, x + s * 0.28f, y + s * 0.42f);
+            g.DrawLine(&sp, x + s * 0.72f, y + s * 0.27f, x + s * 0.72f, y + s * 0.34f);
+        }
+        GraphicsPath body;
+        rrPath(body, x + s * 0.16f, y + s * 0.46f, s * 0.68f, s * 0.46f, s * 0.10f);
+        g.FillPath(&b, &body);
+        SolidBrush hole(Gdiplus::Color(255, 36, 39, 45));
+        g.FillEllipse(&hole, x + s * 0.44f, y + s * 0.60f, s * 0.12f, s * 0.12f);
+        g.FillRectangle(&hole, x + s * 0.475f, y + s * 0.66f, s * 0.05f, s * 0.14f);
+        break;
+    }
     case ICO_MORE: {   // tres puntos verticales
         const float r = s * 0.085f;
         for (int i = 0; i < 3; i++) g.FillEllipse(&b, x + s * 0.5f - r, y + s * (0.22f + 0.28f * i) - r, 2 * r, 2 * r);
@@ -2126,6 +2380,26 @@ static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF 
         const float a = kind == ICO_CHEVD ? 0.38f : 0.62f, c = kind == ICO_CHEVD ? 0.62f : 0.38f;
         PointF ch[3] = { { x + s * 0.24f, y + s * a }, { x + s * 0.5f, y + s * c }, { x + s * 0.76f, y + s * a } };
         g.DrawLines(&tp, ch, 3);
+        break;
+    }
+    case ICO_MOON: {   // luna creciente (activar modo oscuro)
+        GraphicsPath o, i;
+        o.AddEllipse(x + s * 0.14f, y + s * 0.14f, s * 0.72f, s * 0.72f);
+        i.AddEllipse(x + s * 0.36f, y + s * 0.04f, s * 0.66f, s * 0.66f);
+        Gdiplus::Region rg(&o);
+        rg.Exclude(&i);
+        g.FillRegion(&b, &rg);
+        break;
+    }
+    case ICO_SUN: {   // sol (volver al modo claro)
+        const float cx = x + s * 0.5f, cy = y + s * 0.5f, r0 = s * 0.20f;
+        g.FillEllipse(&b, cx - r0, cy - r0, 2 * r0, 2 * r0);
+        Pen rp(Col(col), s * 0.10f);
+        rp.SetStartCap(Gdiplus::LineCapRound); rp.SetEndCap(Gdiplus::LineCapRound);
+        for (int k = 0; k < 8; k++) {
+            const float a = k * 0.78539816f, c1 = cosf(a), s1 = sinf(a);
+            g.DrawLine(&rp, cx + c1 * s * 0.31f, cy + s1 * s * 0.31f, cx + c1 * s * 0.45f, cy + s1 * s * 0.45f);
+        }
         break;
     }
     case ICO_NEWLIST: {   // hoja en blanco con esquina doblada
@@ -2250,8 +2524,9 @@ static bool neonFor(int id, Neon& n) {
     case ID_SPEED:    n = { RGB(232, 176, 190), RGB(190, 230, 220), RGB(232, 176, 190), RGB(190, 230, 220), txtWhite, txtWhite }; return true;
     case ID_LISTBTN:  n = { RGB(100, 190, 220), RGB(180, 120, 230), RGB(135, 155, 220), RGB(205, 112, 220), RGB(166, 154, 244), txtLilac }; return true;
     case ID_OUTBTN:   n = { RGB(115, 145, 190), RGB(200, 190, 230), RGB(85, 105, 145), RGB(155, 145, 195), RGB(172, 142, 238), txtLilac }; return true;
-    case ID_MUTE:     n = { RGB(24, 210, 198), RGB(24, 210, 198), RGB(24, 200, 190), RGB(24, 200, 190), txtWhite, txtWhite }; return true;
+    case ID_GAINPILL: n = { RGB(190, 72, 205), RGB(228, 118, 232), RGB(205, 90, 215), RGB(235, 130, 235), txtWhite, txtWhite }; return true;
     case ID_RESET:    n = { RGB(190, 72, 205), RGB(228, 118, 232), RGB(205, 90, 215), RGB(235, 130, 235), txtWhite, txtWhite }; return true;
+    case ID_EQV0: case ID_EQV1: case ID_EQV2: n = { RGB(150, 96, 215), RGB(205, 120, 225), RGB(165, 100, 215), RGB(215, 130, 225), txtWhite, txtWhite }; return true;
     case ID_SPDRESET: n = { RGB(190, 72, 205), RGB(228, 118, 232), RGB(205, 90, 215), RGB(235, 130, 235), txtWhite, txtWhite }; return true;
     case ID_SNAP:     n = { RGB(36, 190, 178), RGB(36, 190, 178), RGB(30, 175, 165), RGB(30, 175, 165), RGB(48, 205, 192), txtWhite }; return true;
     case ID_SNAPDIR:  n = { RGB(20, 215, 200), RGB(20, 215, 200), RGB(16, 195, 182), RGB(16, 195, 182), RGB(8, 215, 200), txtWhite }; return true;
@@ -2325,7 +2600,7 @@ static void drawNeon(HDC dc, const DRAWITEMSTRUCT* di, RECT r, int icon, bool ic
 
 static Gdiplus::Color hdrColAt(float t) {   // degradado de la barra: celeste -> rosa
     t = std::max(0.f, std::min(1.f, t));
-    const int r0 = 184, g0 = 228, b0 = 244, r1 = 248, g1 = 200, b1 = 226;
+    const int r0 = g_plDark ? 28 : 184, g0 = g_plDark ? 50 : 228, b0 = g_plDark ? 66 : 244, r1 = g_plDark ? 55 : 248, g1 = g_plDark ? 38 : 200, b1 = g_plDark ? 60 : 226;
     return Gdiplus::Color(255, (BYTE)(r0 + (r1 - r0) * t), (BYTE)(g0 + (g1 - g0) * t), (BYTE)(b0 + (b1 - b0) * t));
 }
 // rellena (px, py, pw, ph) con el degradado que va de gx a gx+gw (coordenadas de la ventana principal)
@@ -2344,14 +2619,17 @@ static void drawButton(const DRAWITEMSTRUCT* di) {
     const bool toolbar = (id >= ID_OPEN && id <= ID_NEXT) || id == ID_LISTBTN || id == ID_OUTBTN || id == ID_SPEED;
     wchar_t txt[64] = L"";
     GetWindowText(di->hwndItem, txt, 64);
-    const bool hdrBtn = id == ID_PLSAVE || id == ID_PLIMP || id == ID_PLEXP || id == ID_PLNEW || id == ID_PLMORE || id == ID_PLCOL;
-    { Neon n0; if (!neonFor(id, n0)) fillRect(dc, r, toolbar ? C_BAND : (hdrBtn ? RGB(226, 229, 234) : C_BG)); }
+    const bool hdrBtn = id == ID_PLSAVE || id == ID_PLIMP || id == ID_PLEXP || id == ID_PLNEW || id == ID_PLMORE || id == ID_PLCOL || id == ID_PLEND;
+    { Neon n0; if (!neonFor(id, n0)) fillRect(dc, r, toolbar ? C_BAND : (hdrBtn ? (g_plDark ? RGB(40, 46, 62) : RGB(226, 229, 234)) : C_BG)); }
     const float x = r.left + 0.5f, y = r.top + 0.5f, w = (float)(r.right - r.left) - 1.f, h = (float)(r.bottom - r.top) - 1.f;
 
     if (hdrBtn) {   // botones planos de la cabecera de playlists
         Graphics g(dc);
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-        {   // fondo: el mismo degradado de la barra (se dibuja en coordenadas de la ventana principal)
+        if (g_plCollapsed) {   // (modo ya inexistente)
+            SolidBrush db(Col(RGB(14, 14, 29)));
+            g.FillRectangle(&db, x - 1.f, y - 1.f, w + 2.f, h + 2.f);
+        } else {   // fondo: el mismo degradado de la barra (se dibuja en coordenadas de la ventana principal)
             POINT pt = { 0, 0 };
             MapWindowPoints(di->hwndItem, g_hwnd, &pt, 1);
             g.TranslateTransform((float)-pt.x, (float)-pt.y);
@@ -2361,12 +2639,43 @@ static void drawButton(const DRAWITEMSTRUCT* di) {
         if (hot || down) {
             GraphicsPath hp;
             rrPath(hp, x + 1, y + 1, w - 2, h - 2, 7.f);
-            SolidBrush hb(Col(RGB(0, 0, 0), down ? 55 : 32));
+            SolidBrush hb(g_plDark ? Col(RGB(255, 255, 255), down ? 46 : 28) : Col(RGB(0, 0, 0), down ? 55 : 32));
             g.FillPath(&hb, &hp);
         }
-        const int ic = id == ID_PLMORE ? ICO_MORE : id == ID_PLCOL ? (g_plCollapsed ? ICO_CHEVD : ICO_CHEVU) : id == ID_PLNEW ? ICO_NEWLIST : id == ID_PLIMP ? ICO_IMPORT : id == ID_PLEXP ? ICO_EXPORT : ICO_SAVE;
+        if (id == ID_PLCOL || g_plDark) {   // bordecito fino para que se note que es un boton
+            GraphicsPath bpth;
+            rrPath(bpth, x + 1, y + 1, w - 2, h - 2, 7.f);
+            Pen bpn(g_plDark ? Col(RGB(104, 124, 150), id == ID_PLCOL ? 150 : 70) : Col(RGB(88, 104, 124), 150), 1.f);
+            g.DrawPath(&bpn, &bpth);
+        }
+        const int ic = id == ID_PLEND ? ICO_LIST : id == ID_PLMORE ? ICO_MORE : id == ID_PLCOL ? (g_plDark ? ICO_SUN : ICO_MOON) : id == ID_PLNEW ? ICO_NEWLIST : id == ID_PLIMP ? ICO_IMPORT : id == ID_PLEXP ? ICO_EXPORT : ICO_SAVE;
         const float is = 18.f;
-        drawIcon(g, ic, x + (w - is) / 2, y + (h - is) / 2, is, id == ID_PLSAVE ? RGB(214, 48, 60) : RGB(58, 63, 71));
+        drawIcon(g, ic, x + (w - is) / 2, y + (h - is) / 2, is, id == ID_PLSAVE ? RGB(g_plDark ? 240 : 214, g_plDark ? 84 : 48, g_plDark ? 96 : 60) : g_plDark ? RGB(238, 240, 248) : RGB(58, 63, 71));
+        g.Flush();
+        return;
+    }
+
+    if (id == ID_MUTE || id == ID_GAINLOCK) {   // botones planos de icono: silencio y candado de la ganancia
+        fillRect(dc, r, C_BG);
+        Graphics g(dc);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        {
+            GraphicsPath hp;
+            rrPath(hp, x + 1.5f, y + 1.5f, w - 3.f, h - 3.f, 8.f);
+            SolidBrush hb(Col(RGB(255, 255, 255), down ? 46 : hot ? 30 : 10));
+            g.FillPath(&hb, &hp);
+            if (id == ID_MUTE) {   // borde para que se note que es un boton
+                Pen bp(Col(hot ? RGB(200, 206, 216) : RGB(128, 136, 150)), 1.4f);
+                g.DrawPath(&bp, &hp);
+            }
+        }
+        const float is = id == ID_MUTE ? 22.f : 21.f;
+        if (id == ID_MUTE) {
+            const bool mt = g_muted.load() || g_vol01.load() <= 0.001f;
+            drawIcon(g, mt ? ICO_SPKMUTE : ICO_SPK, x + (w - is) / 2, y + (h - is) / 2, is, mt ? RGB(176, 182, 192) : RGB(226, 230, 236));
+        } else {
+            drawIcon(g, g_gainLocked ? ICO_LOCK : ICO_UNLOCK, x + (w - is) / 2, y + (h - is) / 2, is, g_gainLocked ? RGB(226, 132, 126) : RGB(70, 208, 170));
+        }
         g.Flush();
         return;
     }
@@ -2409,7 +2718,7 @@ static void drawButton(const DRAWITEMSTRUCT* di) {
     case ID_NEXT: icon = ICO_NEXT; break;
     case ID_STOP: icon = ICO_STOP; break;
     case ID_LISTBTN: icon = ICO_LIST; break;
-    case ID_OUTBTN: icon = ICO_SPK; break;
+    case ID_OUTBTN: icon = ICO_HEAD; break;
     case ID_PLAY: icon = g_state == ST_PLAYING ? ICO_PAUSE : ICO_PLAY; break;
     case ID_PLSAVE: icon = ICO_SAVE; break;
     case ID_ABOUT: icon = ICO_INFO; break;
@@ -2540,6 +2849,14 @@ static void drawSliderInto(HDC dc, HWND s) {
     const bool isVol = s == g_vol;
     float cy = (ch.top + ch.bottom) / 2.f;
     float x = (float)ch.left, w = (float)(ch.right - ch.left), hh = 8.f;
+    float knobX = 0.f;   // todas las barras: perilla redonda de 20 px, centrada en esta x
+    {
+        const int mn = (int)SendMessage(s, TBM_GETRANGEMIN, 0, 0), mx = (int)SendMessage(s, TBM_GETRANGEMAX, 0, 0);
+        const float frac = (float)((int)SendMessage(s, TBM_GETPOS, 0, 0) - mn) / (float)std::max(1, mx - mn);
+        knobX = rc.left + 10.f + frac * (float)std::max(1, (int)(rc.right - rc.left) - 20);
+        cy = (rc.top + rc.bottom) / 2.f;
+        x = rc.left + 6.f; w = (float)(rc.right - rc.left) - 12.f;
+    }
     Graphics g(dc);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     GraphicsPath p;
@@ -2547,7 +2864,7 @@ static void drawSliderInto(HDC dc, HWND s) {
     SolidBrush tb(Col(RGB(27, 30, 35)));
     g.FillPath(&tb, &p);
     if (isVol) {
-        float fx = (tr.left + tr.right) / 2.f - x;
+        float fx = knobX - x;
         if (fx > 2) {
             GraphicsPath fp;
             rrPath(fp, x, cy - hh / 2, fx, hh, 4.f);
@@ -2567,9 +2884,28 @@ static void drawSliderInto(HDC dc, HWND s) {
             }
         }
     }
+    {   // perilla: aro degradado con centro oscuro; el color depende de la barra
+        const float r = 9.f;
+        Gdiplus::Color c1(255, 40, 226, 214), c2(255, 96, 130, 255);                                   // volumen: cian-azul
+        if (s == g_gain) { c1 = Gdiplus::Color(255, 255, 150, 120); c2 = Gdiplus::Color(255, 236, 98, 160); }   // ganancia: coral-rosa
+        else if (s == g_spd) { c1 = Gdiplus::Color(255, 255, 206, 84); c2 = Gdiplus::Color(255, 255, 140, 70); }   // velocidad: dorado-naranja
+        else if (s != g_vol) { c1 = Gdiplus::Color(255, 150, 120, 235); c2 = Gdiplus::Color(255, 228, 118, 232); }   // ecualizador: violeta-magenta
+        for (int i = 3; i >= 1; i--) {   // brillo suave
+            Pen glow(Gdiplus::Color(18, c2.GetR(), c2.GetG(), c2.GetB()), (float)i * 1.6f);
+            g.DrawEllipse(&glow, knobX - r, cy - r, 2 * r, 2 * r);
+        }
+        SolidBrush kb(Gdiplus::Color(255, 30, 34, 42));
+        g.FillEllipse(&kb, knobX - r, cy - r, 2 * r, 2 * r);
+        Gdiplus::LinearGradientBrush rb(PointF(knobX - r, cy - r), PointF(knobX + r, cy + r), c1, c2);
+        Pen ring(&rb, 2.4f);
+        g.DrawEllipse(&ring, knobX - r + 1.2f, cy - r + 1.2f, 2 * r - 2.4f, 2 * r - 2.4f);
+        g.Flush();
+        return;
+    }
     GraphicsPath tp;
     rrPath(tp, tr.left - 1.f + 0.5f, tr.top + 0.5f, (float)(tr.right - tr.left) + 2.f - 1.f, (float)(tr.bottom - tr.top) - 1.f, 6.f);
-    SolidBrush thb(Col(isVol ? RGB(250, 251, 252) : RGB(186, 130, 128)));
+    const bool dim = s == g_gain && g_gainLocked;   // ganancia bloqueada: perilla apagada
+    SolidBrush thb(Col(isVol ? RGB(250, 251, 252) : dim ? RGB(112, 100, 102) : RGB(186, 130, 128)));
     g.FillPath(&thb, &tp);
     Pen bp(Col(isVol ? RGB(27, 30, 35) : RGB(118, 76, 75)), 1.4f);
     g.DrawPath(&bp, &tp);
@@ -2578,21 +2914,58 @@ static void drawSliderInto(HDC dc, HWND s) {
 
 static LRESULT CALLBACK SliderProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
     if (m == WM_ERASEBKGND) return 1;
+    if (m == TBM_SETPOS || m == WM_KEYDOWN || m == WM_KEYUP ) {   // la perilla es mas ancha que la nativa: se repinta todo el control
+        const LRESULT r = DefSubclassProc(h, m, w, l);
+        InvalidateRect(h, nullptr, FALSE);
+        return r;
+    }
+    if (h == g_gain && g_gainLocked && (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK || m == WM_MOUSEWHEEL || m == WM_KEYDOWN || m == WM_KEYUP || m == WM_CHAR))
+        return 0;   // bloqueada: no se mueve hasta pulsar el candado
     // Rueda sobre volumen y ganancia: hacia arriba sube, hacia abajo baja (igual que la rueda sobre el resto de la ventana).
     // El control de Windows hace lo contrario, por eso se maneja aqui.
-    if (m == WM_MOUSEWHEEL && (h == g_vol || h == g_gain)) {
-        static int accV = 0, accG = 0;   // acumula giros finos de ruedas de alta resolucion
-        int& acc = h == g_vol ? accV : accG;
+    if (m == WM_MOUSEWHEEL) {   // todas las perillas: arriba = derecha
+        static int accV = 0, accG = 0, accE = 0, accS = 0;   // acumula giros finos de ruedas de alta resolucion
+        int& acc = h == g_vol ? accV : h == g_gain ? accG : h == g_spd ? accS : accE;
         acc += GET_WHEEL_DELTA_WPARAM(w);
         const int notches = acc / WHEEL_DELTA;
         if (notches == 0) return 0;
         acc -= notches * WHEEL_DELTA;
         const int mn = (int)SendMessage(h, TBM_GETRANGEMIN, 0, 0), mx = (int)SendMessage(h, TBM_GETRANGEMAX, 0, 0);
-        const int step = h == g_vol ? 5 : 2;   // volumen: 5 %, ganancia: 1 dB
+        const int step = h == g_vol ? 5 : h == g_gain ? 2 : h == g_spd ? 5 : 1;   // volumen: 5 %, ganancia: 1 dB, velocidad: ~1.5 %, ecualizador: 1 dB
         const int pos = std::max(mn, std::min(mx, (int)SendMessage(h, TBM_GETPOS, 0, 0) + notches * step));
         SendMessage(h, TBM_SETPOS, TRUE, pos);
         SendMessage(GetParent(h), WM_HSCROLL, MAKEWPARAM(TB_THUMBPOSITION, pos), (LPARAM)h);
         return 0;
+    }
+    // Volumen: como el control de volumen de Windows. Un clic en cualquier punto del control (aunque sea un poco fuera de la perilla)
+    // coloca la perilla ahi mismo y permite arrastrarla.
+    const bool isEqS = h == g_eq[0] || h == g_eq[1] || h == g_eq[2];
+    if (h == g_vol || h == g_gain || h == g_spd || isEqS) {
+        auto setFromX = [&](int px) {
+            RECT rc;
+            GetClientRect(h, &rc);
+            const int mn = (int)SendMessage(h, TBM_GETRANGEMIN, 0, 0), mx = (int)SendMessage(h, TBM_GETRANGEMAX, 0, 0);
+            const float frac = std::max(0.f, std::min(1.f, ((float)px - 10.f) / std::max(1.f, (float)rc.right - 20.f)));
+            const int pos = mn + (int)lrintf(frac * (float)(mx - mn));
+            if (pos != (int)SendMessage(h, TBM_GETPOS, 0, 0)) {
+                SendMessage(h, TBM_SETPOS, TRUE, pos);
+                SendMessage(GetParent(h), WM_HSCROLL, MAKEWPARAM(TB_THUMBTRACK, pos), (LPARAM)h);
+            }
+        };
+        if (m == WM_LBUTTONDOWN || m == WM_LBUTTONDBLCLK) {
+            SetFocus(h);
+            SetCapture(h);
+            setFromX(GET_X_LPARAM(l));
+            if (isEqS) showValTip(h);
+            return 0;
+        }
+        if (m == WM_MOUSEMOVE && GetCapture() == h && (w & MK_LBUTTON)) { setFromX(GET_X_LPARAM(l)); return 0; }
+        if (m == WM_LBUTTONUP) {
+            if (GetCapture() == h) ReleaseCapture();
+            if (isEqS) hideValTip();
+            SendMessage(GetParent(h), WM_HSCROLL, MAKEWPARAM(TB_ENDTRACK, (int)SendMessage(h, TBM_GETPOS, 0, 0)), (LPARAM)h);
+            return 0;
+        }
     }
     // Clic en la linea de la ganancia o del volumen (fuera de la perilla): va a la marca mas cercana al clic, sin saltos de pagina.
     if (m == WM_LBUTTONDOWN && (h == g_gain || h == g_vol)) {
@@ -2720,7 +3093,7 @@ static std::wstring sanitizeName(std::wstring n) {
     return n;
 }
 
-static bool readPlaylistFile(const std::wstring& path, std::vector<std::wstring>& out);
+static bool readPlaylistFile(const std::wstring& path, std::vector<std::wstring>& out, std::vector<std::wstring>* meta = nullptr);
 static bool writeLinesFile(const std::wstring& path, const std::vector<std::wstring>& lines);
 
 // Orden manual de las listas guardadas: playlist\orden.lst (un nombre por linea). Las listas que no estan en el archivo
@@ -2804,9 +3177,20 @@ static std::vector<std::wstring> portableLines(const std::vector<std::wstring>& 
     for (auto& x : v) o.push_back(toPortablePath(x));
     return o;
 }
-static bool writePlaylistFile(const std::wstring& name) { return writeLinesFile(plPath(name), portableLines(g_playlist)); }
+static std::vector<std::wstring> mgBlockLines();
+static std::vector<std::wstring> playlistLinesWithMg() {
+    std::vector<std::wstring> v = portableLines(g_playlist);
+    const std::vector<std::wstring> b = mgBlockLines();
+    v.insert(v.end(), b.begin(), b.end());
+    return v;
+}
+static bool writePlaylistFile(const std::wstring& name) {
+    const bool ok = writeLinesFile(plPath(name), playlistLinesWithMg());
+    if (ok && !g_loadedPl.empty() && _wcsicmp(name.c_str(), g_loadedPl.c_str()) == 0) g_loadedSnap = g_playlist;
+    return ok;
+}
 
-static bool readPlaylistFile(const std::wstring& path, std::vector<std::wstring>& out) {
+static bool readPlaylistFile(const std::wstring& path, std::vector<std::wstring>& out, std::vector<std::wstring>* meta) {
     HANDLE h = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) return false;
     DWORD sz = GetFileSize(h, nullptr), rd = 0;
@@ -2826,6 +3210,7 @@ static bool readPlaylistFile(const std::wstring& path, std::vector<std::wstring>
         std::wstring line = w.substr(i, j - i);
         while (!line.empty() && (line.back() == L'\r' || line.back() == L' ')) line.pop_back();
         if (!line.empty() && line[0] != L'#') out.push_back(line);
+        else if (meta && line.compare(0, 10, L"#MIAUGAIN|") == 0) meta->push_back(line);   // datos de MiauGain de la lista
         i = j + 1;
     }
     return true;
@@ -2891,9 +3276,364 @@ static bool promptName(const wchar_t* title, const wchar_t* label, std::wstring&
     return true;
 }
 
+// ------------------------------------------------------------ MiauGain: normalizacion de volumen por lista
+// Mide la sonoridad (LUFS, EBU R128) y el pico real de cada pista con el filtro ebur128 de FFmpeg. No modifica ningun archivo.
+// Dos formas de usarlo:
+//  - Desde la lista de reproduccion (panel izquierdo): solo en memoria RAM, no hace falta guardar la lista ni se escribe nada.
+//  - Desde una lista guardada (panel derecho): las mediciones se guardan al final del .txt de esa lista, en lineas comentadas
+//    "#MIAUGAIN|..." (las versiones anteriores y otros programas las ignoran), y se usan siempre que se cargue la lista.
+// Al reproducir, la perilla de ganancia se mueve sola (objetivo - sonoridad, limitada a -10..+10 dB y sin pasar de 0 dBFS al subir).
+struct MgEntry { double lufs = 0, peak = 0; unsigned long long size = 0, mtime = 0; };   // peak: pico real en dBFS
+typedef std::unordered_map<std::wstring, MgEntry> MgMap;
+static MgMap g_mg;                                          // mediciones de la lista actual; clave: ruta expandida en minusculas (solo hilo de la interfaz)
+static std::atomic<int> g_mgGen(0);                         // analisis de la lista actual (si cambia, el hilo se detiene)
+static std::atomic<int> g_mgGenS(0);                        // analisis de una lista guardada (panel derecho)
+static std::wstring g_mgStatus;                             // texto de avance junto al tiempo
+static DWORD g_mgStatusUntil = 0;                           // 0 = fijo (analizando), otro = se borra en ese instante
+static std::wstring g_mgListName;                           // lista para la que se esta analizando
+static int g_mgTotalNew = 0;
+static bool g_mgRunning = false, g_mgPersistJob = false;    // hay un analisis de la lista actual / al terminar debe escribir el fichero
+static bool g_mgFileHas = false, g_mgFileOn = false;        // el fichero de la lista cargada tiene datos de MiauGain / estan activos
+static int g_mgFileTarget = -12;
+static bool g_mgLiveFile = false;                           // analisis de una lista guardada que es la cargada: sus mediciones se usan segun llegan
+static SRWLOCK g_mgPrioLock = SRWLOCK_INIT;                 // pista que suena y aun no esta medida: el analisis la mide la siguiente
+static std::wstring g_mgPrioKey;
+static void updateLabels();
+static void mgStart(bool persist);
+static void mgActivateRam(int target);
+static void mgDeactivateRam();
+
+// datos de MiauGain de un fichero de lista
+struct MgFileCtx { std::vector<std::wstring> lines; MgMap map; bool has = false, on = false; int target = -12; };
+
+static std::wstring mgKey(const std::wstring& p) {
+    std::wstring k = expandPortablePath(p);
+    for (auto& c : k) c = (wchar_t)towlower(c);
+    return k;
+}
+static bool mgFileInfo(const std::wstring& p, unsigned long long& size, unsigned long long& mt) {
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExW(p.c_str(), GetFileExInfoStandard, &d)) return false;
+    size = ((unsigned long long)d.nFileSizeHigh << 32) | d.nFileSizeLow;
+    mt = ((unsigned long long)d.ftLastWriteTime.dwHighDateTime << 32) | d.ftLastWriteTime.dwLowDateTime;
+    return true;
+}
+// medicion vigente de una pista (null si no existe o si el archivo cambio desde que se midio)
+static const MgEntry* mgFindIn(const MgMap& m, const std::wstring& path) {
+    if (isUrl(path)) return nullptr;
+    auto it = m.find(mgKey(path));
+    if (it == m.end()) return nullptr;
+    unsigned long long sz, mt;
+    if (!mgFileInfo(expandPortablePath(path), sz, mt) || sz != it->second.size || mt != it->second.mtime) return nullptr;
+    return &it->second;
+}
+static const MgEntry* mgFind(const std::wstring& path) { return mgFindIn(g_mg, path); }
+static double mgGainFor(const MgEntry& e) {
+    double g = (double)g_mgTarget.load() - e.lufs;
+    g = std::max(-10.0, std::min(10.0, g));
+    if (g > 0) g = std::min(g, std::max(0.0, -e.peak));   // al subir, el pico no debe pasar de 0 dBFS
+    g = g > 0 ? std::floor(g * 2.0) / 2.0 : std::ceil(g * 2.0 - 0.5) / 2.0;   // pasos de 0,5 dB (los de la perilla)
+    return std::max(-10.0, std::min(10.0, g));
+}
+static void mgSetGain(double g) {
+    g_gainDb = (float)g;
+    if (g_gain) { SendMessage(g_gain, TBM_SETPOS, TRUE, (LPARAM)lround(g * 2.0)); InvalidateRect(g_gain, nullptr, FALSE); }
+    updateLabels();
+}
+static void mgOnTrack(const std::wstring& path) {
+    g_mgManual = false;   // pista nueva: el boton vuelve a decir MiauGain
+    if (!g_mgOn.load()) return;
+    const MgEntry* e = mgFind(path);
+    mgSetGain(e ? mgGainFor(*e) : 0.0);   // sin medir: 0 dB hasta que llegue su medicion
+    if (!e && !isUrl(path)) {
+        if (!g_mgRunning) mgStart(false);   // pista agregada despues: se analiza sola (en memoria)
+        else {   // hay un analisis en curso: que mida esta pista la proxima, sin esperar su turno
+            AcquireSRWLockExclusive(&g_mgPrioLock);
+            g_mgPrioKey = mgKey(path);
+            ReleaseSRWLockExclusive(&g_mgPrioLock);
+        }
+    }
+}
+// MiauGain se apaga (cambio de lista, vaciar...): la ganancia vuelve a 0 dB
+static void mgReset() {
+    ++g_mgGen;
+    g_mg.clear();
+    g_mgRunning = false; g_mgPersistJob = false;
+    g_mgFileHas = false; g_mgFileOn = false; g_mgLiveFile = false;
+    if (!g_mgStatusUntil) g_mgStatus.clear();
+    if (g_mgOn.exchange(false)) mgSetGain(0.0);
+}
+
+// lineas "#MIAUGAIN|..." de una lista: cabecera (version, activo, objetivo) y una linea por pista con medicion vigente
+static std::vector<std::wstring> mgBlockFor(const std::vector<std::wstring>& tracks, bool on, int target, const MgMap& map) {
+    std::vector<std::wstring> o;
+    o.push_back(L"#MIAUGAIN|1|" + std::to_wstring(on ? 1 : 0) + L"|" + std::to_wstring(target));
+    std::unordered_map<std::wstring, bool> seen;
+    for (auto& p : tracks) {
+        const MgEntry* e = mgFindIn(map, p);
+        if (!e) continue;
+        const std::wstring k = mgKey(p);
+        if (seen[k]) continue;
+        seen[k] = true;
+        wchar_t nb[128];
+        swprintf(nb, 128, L"#MIAUGAIN|%.2f|%.2f|", e->lufs, e->peak);
+        o.push_back(std::wstring(nb) + std::to_wstring(e->size) + L"|" + std::to_wstring(e->mtime) + L"|" + toPortablePath(expandPortablePath(p)));
+    }
+    return o;
+}
+static std::vector<std::wstring> mgBlockLines() {   // bloque de la lista cargada (solo si su fichero ya tenia MiauGain)
+    if (!g_mgFileHas) return {};
+    return mgBlockFor(g_playlist, g_mgFileOn, g_mgFileTarget, g_mg);
+}
+static void mgParseInto(const std::vector<std::wstring>& meta, MgFileCtx& c) {
+    for (auto& l : meta) {
+        std::vector<std::wstring> f;
+        size_t i = 0;
+        while (f.size() < 5) {
+            const size_t j = l.find(L'|', i);
+            if (j == std::wstring::npos) break;
+            f.push_back(l.substr(i, j - i));
+            i = j + 1;
+        }
+        f.push_back(l.substr(i));
+        if (f.size() == 4 && f[1] == L"1") {   // cabecera: version, activo, objetivo
+            const int t = _wtoi(f[3].c_str());
+            if (t >= -14 && t <= -8) c.target = t > -12 ? -12 : t;   // los objetivos antiguos (-11, -10, -8) pasan a -12
+            c.on = f[2] == L"1";
+            c.has = true;
+        } else if (f.size() == 6) {            // pista: lufs, pico, tamano, fecha, ruta
+            MgEntry e;
+            e.lufs = wcstod(f[1].c_str(), nullptr);
+            e.peak = wcstod(f[2].c_str(), nullptr);
+            e.size = wcstoull(f[3].c_str(), nullptr, 10);
+            e.mtime = wcstoull(f[4].c_str(), nullptr, 10);
+            if (!f[5].empty()) c.map[mgKey(f[5])] = e;
+        }
+    }
+}
+// al cargar una lista: lo que trae su fichero pasa a ser el estado de MiauGain (fichero y memoria)
+static void mgParseMeta(const std::vector<std::wstring>& meta) {
+    MgFileCtx c;
+    mgParseInto(meta, c);
+    g_mg = c.map;
+    g_mgFileHas = c.has; g_mgFileOn = c.on; g_mgFileTarget = c.target;
+    g_mgTarget = c.target;
+    g_mgOn = c.has && c.on;
+}
+static bool mgReadFile(const std::wstring& name, MgFileCtx& c) {
+    std::vector<std::wstring> meta;
+    if (!readPlaylistFile(plPath(name), c.lines, &meta)) return false;
+    mgParseInto(meta, c);
+    return true;
+}
+static bool mgWriteFile(const std::wstring& name, const MgFileCtx& c) {
+    std::vector<std::wstring> all = c.lines;
+    const std::vector<std::wstring> b = mgBlockFor(c.lines, c.on, c.target, c.map);
+    all.insert(all.end(), b.begin(), b.end());
+    return writeLinesFile(plPath(name), all);
+}
+
+// ---- analisis en un hilo aparte (decodifica a 48 kHz estereo y pasa el audio por el filtro ebur128)
+struct MgJob { int gen; std::vector<std::wstring> paths; bool standalone = false; std::wstring list; MgFileCtx ctx; int target = -12; };
+struct MgRes { int gen; bool standalone; std::wstring path; std::wstring list; bool ok; MgEntry e; int idx, total; };
+struct MgSDone { int gen; std::wstring list; int count; bool ok; };
+
+static bool mgMeasure(const std::wstring& path, const std::atomic<int>& genRef, int gen, double& lufs, double& peakDb) {
+    Decoder dec;
+    if (!dec.open(utf8(expandPortablePath(path)), 48000, 2) || dec.noAudio) return false;
+    AVFilterGraph* g = avfilter_graph_alloc();
+    AVFilterContext *src = nullptr, *eb = nullptr, *sink = nullptr;
+    bool ok = g != nullptr &&
+        avfilter_graph_create_filter(&src, avfilter_get_by_name("abuffer"), "in", "sample_rate=48000:sample_fmt=flt:channel_layout=stereo:time_base=1/48000", nullptr, g) >= 0 &&
+        avfilter_graph_create_filter(&eb, avfilter_get_by_name("ebur128"), "eb", "peak=true:metadata=1", nullptr, g) >= 0 &&
+        avfilter_graph_create_filter(&sink, avfilter_get_by_name("abuffersink"), "out", nullptr, nullptr, g) >= 0 &&
+        avfilter_link(src, 0, eb, 0) >= 0 && avfilter_link(eb, 0, sink, 0) >= 0 &&
+        avfilter_graph_config(g, nullptr) >= 0;
+    if (!ok) { if (g) avfilter_graph_free(&g); return false; }
+    double lastI = -1000, lastTp = 0;
+    bool gotI = false;
+    AVFrame* out = av_frame_alloc();
+    auto drain = [&]() {
+        while (av_buffersink_get_frame(sink, out) >= 0) {
+            AVDictionaryEntry* ei = av_dict_get(out->metadata, "lavfi.r128.I", nullptr, 0);
+            AVDictionaryEntry* et = av_dict_get(out->metadata, "lavfi.r128.true_peak", nullptr, 0);
+            if (ei) { lastI = atof(ei->value); gotI = true; }
+            if (et) lastTp = atof(et->value);
+            av_frame_unref(out);
+        }
+    };
+    auto feed = [&](const float* data, int n, int64_t& pts) {
+        AVFrame* f = av_frame_alloc();
+        f->nb_samples = n; f->format = AV_SAMPLE_FMT_FLT; f->sample_rate = 48000;
+        av_channel_layout_default(&f->ch_layout, 2);
+        if (av_frame_get_buffer(f, 0) < 0) { av_frame_free(&f); return false; }
+        memcpy(f->data[0], data, (size_t)n * 2 * sizeof(float));
+        f->pts = pts; pts += n;
+        const int r = av_buffersrc_add_frame(src, f);
+        av_frame_free(&f);
+        return r >= 0;
+    };
+    const int CH = 4800;   // bloques de 100 ms
+    std::vector<float> buf;
+    int64_t pts = 0;
+    bool aborted = false;
+    for (;;) {
+        if (genRef.load() != gen) { aborted = true; break; }
+        const bool more = dec.more(buf);
+        size_t off = 0;
+        while (buf.size() - off >= (size_t)CH * 2) {
+            if (!feed(buf.data() + off, CH, pts)) { aborted = true; break; }
+            off += (size_t)CH * 2;
+            drain();
+        }
+        buf.erase(buf.begin(), buf.begin() + off);
+        if (aborted || !more) break;
+    }
+    if (!aborted) {
+        if (buf.size() >= 2) { feed(buf.data(), (int)(buf.size() / 2), pts); drain(); }
+        av_buffersrc_add_frame(src, nullptr);
+        drain();
+    }
+    av_frame_free(&out);
+    avfilter_graph_free(&g);
+    if (aborted || !gotI || lastI < -69.0) return false;   // cancelado, sin audio o silencio total
+    lufs = lastI;
+    peakDb = lastTp > 1e-6 ? 20.0 * log10(lastTp) : -90.0;
+    return true;
+}
+static DWORD WINAPI mgThread(LPVOID a) {
+    MgJob* job = (MgJob*)a;
+    const std::atomic<int>& genRef = job->standalone ? g_mgGenS : g_mgGen;
+    const int total = (int)job->paths.size();
+    int okCount = 0;
+    bool cancelled = false;
+    std::vector<char> doneFlag(total, 0);
+    std::unordered_map<std::wstring, int> pos;
+    for (int k = 0; k < total; k++) pos[mgKey(job->paths[k])] = k;
+    int next = 0;
+    for (int n = 0; n < total; n++) {
+        if (genRef.load() != job->gen) { cancelled = true; break; }
+        int i = -1;
+        AcquireSRWLockExclusive(&g_mgPrioLock);   // la pista que esta sonando va primero si aun no tiene medicion
+        if (!g_mgPrioKey.empty()) {
+            auto it = pos.find(g_mgPrioKey);
+            if (it != pos.end()) { if (!doneFlag[it->second]) i = it->second; g_mgPrioKey.clear(); }
+        }
+        ReleaseSRWLockExclusive(&g_mgPrioLock);
+        if (i < 0) { while (next < total && doneFlag[next]) next++; i = next; }
+        doneFlag[i] = 1;
+        MgRes* r = new MgRes();
+        r->gen = job->gen; r->standalone = job->standalone; r->list = job->list; r->path = job->paths[i]; r->idx = n + 1; r->total = total; r->ok = false;
+        double L = 0, P = 0;
+        if (mgFileInfo(expandPortablePath(r->path), r->e.size, r->e.mtime) && mgMeasure(r->path, genRef, job->gen, L, P)) {
+            r->ok = true; r->e.lufs = L; r->e.peak = P; okCount++;
+            if (job->standalone) job->ctx.map[mgKey(r->path)] = r->e;
+        }
+        PostMessage(g_hwnd, WM_APP_MGRES, 0, (LPARAM)r);
+    }
+    if (genRef.load() != job->gen) cancelled = true;
+    if (job->standalone) {   // lista guardada que no esta cargada: el hilo escribe su fichero al terminar
+        bool wrote = false;
+        if (!cancelled) {
+            job->ctx.has = true; job->ctx.on = true; job->ctx.target = job->target;
+            wrote = mgWriteFile(job->list, job->ctx);
+        }
+        PostMessage(g_hwnd, WM_APP_MGSDONE, 0, (LPARAM)new MgSDone{ job->gen, job->list, okCount, wrote });
+    } else {
+        PostMessage(g_hwnd, WM_APP_MGDONE, (WPARAM)job->gen, 0);
+    }
+    delete job;
+    return 0;
+}
+static void mgLaunch(MgJob* job) {
+    HANDLE h = CreateThread(nullptr, 0, mgThread, job, 0, nullptr);
+    if (h) { SetThreadPriority(h, THREAD_PRIORITY_LOWEST); CloseHandle(h); }   // prioridad minima: nunca compite con el audio
+    else { delete job; g_mgStatus.clear(); g_mgRunning = false; }
+}
+// pistas de la lista actual sin medicion vigente: se analizan en segundo plano (persist: al terminar se escribe el fichero de la lista)
+// la pista que suena (y las que le siguen en la lista) se analizan primero; las anteriores, al final
+static void mgPrioritize(std::vector<std::wstring>& todo, const std::wstring& cur) {
+    const std::wstring ck = mgKey(cur);
+    for (size_t i = 0; i < todo.size(); i++)
+        if (mgKey(todo[i]) == ck) { std::rotate(todo.begin(), todo.begin() + i, todo.end()); return; }
+    // la que suena ya esta medida: se empieza por la primera pista posterior a ella en la lista
+    bool after = false;
+    std::vector<std::wstring> late, early;
+    for (auto& p : g_playlist) {
+        if (mgKey(p) == ck) { after = true; continue; }
+        (after ? late : early).push_back(mgKey(p));
+    }
+    for (size_t i = 0; i < todo.size(); i++) {
+        const std::wstring k = mgKey(todo[i]);
+        if (std::find(late.begin(), late.end(), k) != late.end()) { std::rotate(todo.begin(), todo.begin() + i, todo.end()); return; }
+    }
+}
+static void mgStart(bool persist) {
+    std::vector<std::wstring> todo;
+    std::unordered_map<std::wstring, bool> seen;
+    for (auto& p : g_playlist) {
+        if (isUrl(p) || mgFind(p)) continue;
+        const std::wstring k = mgKey(p);
+        if (seen[k]) continue;
+        seen[k] = true;
+        todo.push_back(p);
+    }
+    if (todo.empty()) return;
+    if (g_cur >= 0 && g_cur < (int)g_playlist.size()) mgPrioritize(todo, g_playlist[g_cur]);   // primero la que suena y las siguientes
+    MgJob* job = new MgJob();
+    job->gen = ++g_mgGen;
+    job->paths = todo;
+    g_mgTotalNew = (int)todo.size();
+    g_mgListName = g_loadedPl;
+    g_mgPersistJob = persist;
+    g_mgRunning = true;
+    g_mgStatus = std::wstring(TX(L"MiauGain: analizando ")) + L"0/" + std::to_wstring(todo.size());
+    g_mgStatusUntil = 0;
+    mgLaunch(job);
+}
+static void mgOnResult(MgRes* r) {
+    const int cur = r->standalone ? g_mgGenS.load() : g_mgGen.load();
+    if (r->gen == cur) {
+        // lista guardada que es la cargada: su medicion se usa en cuanto llega, sin esperar al final del lote
+        const bool live = !r->standalone || (g_mgLiveFile && g_mgOn.load() && !g_loadedPl.empty() && _wcsicmp(g_loadedPl.c_str(), r->list.c_str()) == 0);
+        if (live && r->ok) g_mg[mgKey(r->path)] = r->e;
+        g_mgStatus = std::wstring(TX(L"MiauGain: analizando ")) + std::to_wstring(r->idx) + L"/" + std::to_wstring(r->total);
+        g_mgStatusUntil = 0;
+        if (live && r->ok && g_mgOn.load() && !g_mgManual && g_cur >= 0 && g_cur < (int)g_playlist.size() && mgKey(g_playlist[g_cur]) == mgKey(r->path))
+            mgOnTrack(g_playlist[g_cur]);   // la pista que esta sonando ya tiene su medicion
+    }
+    delete r;
+}
+static void mgOnDone(int gen) {
+    if (gen != g_mgGen.load()) return;
+    g_mgRunning = false;
+    g_mgStatus = std::wstring(TX(L"MiauGain: pistas analizadas: ")) + std::to_wstring(g_mgTotalNew);
+    g_mgStatusUntil = GetTickCount() + 7000;
+    if (g_mgPersistJob && g_mgFileHas && g_mgFileOn && !g_loadedPl.empty() && g_loadedPl == g_mgListName) writePlaylistFile(g_loadedPl);   // guarda las mediciones en la lista
+    g_mgPersistJob = false;
+}
+
+// Si lo que suena es una lista temporal (varias pistas, sin guardar), cargar una guardada la reemplaza: se pide confirmacion.
+static bool confirmReplaceTemp(const std::wstring& name) {
+    std::wstring msg;
+    if (g_loadedPl.empty()) {
+        if (g_playlist.size() < 2) return true;
+        msg = TX(L"Est\u00e1s escuchando una lista temporal sin guardar (") + std::to_wstring(g_playlist.size()) + TX(L" pistas).\n\nSi reproduces la lista guardada \u00ab") + name + TX(L"\u00bb, la lista actual se perder\u00e1.\n\n\u00bfContinuar?");
+    } else {
+        if (g_playlist == g_loadedSnap) return true;   // la lista guardada esta tal cual se cargo o se guardo
+        msg = TX(L"La lista \u00ab") + g_loadedPl + TX(L"\u00bb tiene cambios sin guardar.\n\nSi reproduces la lista guardada \u00ab") + name + TX(L"\u00bb, esos cambios se perder\u00e1n.\n\n\u00bfContinuar?");
+    }
+    const bool ok = MessageBoxW(g_hwnd, msg.c_str(), L"MiauPlayer", MB_OKCANCEL | MB_ICONQUESTION | MB_DEFBUTTON2) == IDOK;
+    if (!ok && g_plList) {   // la seleccion de la lista guardada vuelve a la que estaba cargada (o se quita)
+        int sel = -1;
+        for (size_t i = 0; i < g_savedNames.size(); i++) if (!g_loadedPl.empty() && _wcsicmp(g_savedNames[i].c_str(), g_loadedPl.c_str()) == 0) { sel = (int)i; break; }
+        SendMessage(g_plList, LB_SETCURSEL, (WPARAM)sel, 0);
+    }
+    return ok;
+}
 static void loadPlaylist(const std::wstring& name) {
-    std::vector<std::wstring> lines, ok;
-    if (!readPlaylistFile(plPath(name), lines)) {
+    std::vector<std::wstring> lines, ok, mgMeta;
+    if (!readPlaylistFile(plPath(name), lines, &mgMeta)) {
         MessageBoxW(g_hwnd, TX(L"No se pudo leer el archivo de la playlist."), L"MiauPlayer", MB_OK | MB_ICONWARNING);
         refreshSavedLists();
         return;
@@ -2910,13 +3650,18 @@ static void loadPlaylist(const std::wstring& name) {
     }
     stopAudio();
     g_cur = -1;
+    mgReset();
     g_playlist = ok;
+    g_loadedPl = name;   // MiauGain necesita saber a que lista pertenece
+    mgParseMeta(mgMeta);
     SendMessage(g_list, LB_RESETCONTENT, 0, 0);
     for (auto& f : g_playlist) SendMessage(g_list, LB_ADDSTRING, 0, (LPARAM)baseName(f).c_str());
     g_loadedPl = name;
+    g_loadedSnap = g_playlist;
     g_listFloat = false;
     InvalidateRect(g_plList, nullptr, TRUE);
     playIndex(0);
+    if (g_mgOn.load()) mgStart(g_mgFileHas && g_mgFileOn);   // lista con MiauGain: se analizan en segundo plano las pistas nuevas o cambiadas
     if (missing) g_status = L"(" + std::to_wstring(missing) + TX(L" archivo(s) de la playlist no se encontraron)");
 }
 
@@ -3143,17 +3888,277 @@ static void askAssociationFirstRun() {
     if (MessageBoxW(g_hwnd,
                     TX(L"\u00bfQuieres abrir tus archivos de audio y video con MiauPlayer?\n\n"
                        L"Tipos de archivo: .mp3  .mp4  .ogg  .wma  .wmv  .aac  .m4a  .mpg  .mov  .mkv\n\n"
-                       L"Windows te pedir\u00e1 confirmar la elecci\u00f3n. Podr\u00e1s cambiarlo despu\u00e9s en Configuraci\u00f3n (engranaje) > Asociar tipos de archivo."),
+                       L"Windows te pedir\u00e1 confirmar la elecci\u00f3n. Podr\u00e1s cambiarlo despu\u00e9s en Configuraci\u00f3n (engranaje) > Hacer de MiauPlayer mi reproductor predeterminado."),
                     L"MiauPlayer", MB_YESNO | MB_ICONQUESTION) == IDYES)
         associateFileTypes();
 }
 
 static void showAbout();
+static LRESULT CALLBACK GainPopProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_ERASEBKGND: return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        RECT rc;
+        GetClientRect(h, &rc);
+        fillRect(dc, rc, RGB(78, 84, 96));
+        RECT in = { 1, 1, rc.right - 1, rc.bottom - 1 };
+        fillRect(dc, in, C_BG);
+        EndPaint(h, &ps);
+        return 0;
+    }
+    case WM_KEYDOWN:
+        if (w == VK_ESCAPE) { ShowWindow(h, SW_HIDE); g_gainPopClosed = GetTickCount(); }
+        return 0;
+    case WM_DRAWITEM: case WM_HSCROLL: case WM_COMMAND:
+        return SendMessage(g_hwnd, m, w, l);
+    case WM_CTLCOLORBTN: case WM_CTLCOLORSTATIC:
+        return (LRESULT)g_brBg;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static HWND g_valTip = nullptr;   // valor flotante al arrastrar un control del ecualizador
+static LRESULT CALLBACK ValTipProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    if (m == WM_ERASEBKGND) return 1;
+    if (m == WM_PAINT) {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        RECT rc;
+        GetClientRect(h, &rc);
+        fillRect(dc, rc, RGB(150, 96, 215));
+        RECT in = { 1, 1, rc.right - 1, rc.bottom - 1 };
+        fillRect(dc, in, RGB(52, 57, 66));
+        wchar_t t[32];
+        GetWindowText(h, t, 32);
+        SelectObject(dc, g_fontBold);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(245, 246, 248));
+        DrawText(dc, t, -1, &rc, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX);
+        EndPaint(h, &ps);
+        return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void showValTip(HWND sl) {
+    if (!g_valTip) return;
+    const int mn = (int)SendMessage(sl, TBM_GETRANGEMIN, 0, 0), mx = (int)SendMessage(sl, TBM_GETRANGEMAX, 0, 0);
+    const int v = (int)SendMessage(sl, TBM_GETPOS, 0, 0);
+    wchar_t t[32];
+    swprintf(t, 32, L"%+d dB", v);
+    wchar_t old[32] = L"";
+    GetWindowText(g_valTip, old, 32);
+    RECT wr;
+    GetWindowRect(sl, &wr);
+    const float tw = 11.f;
+    const int tx = (int)(wr.left + tw / 2 + (float)(v - mn) / std::max(1, mx - mn) * ((float)(wr.right - wr.left) - tw));
+    const int pw = 62, ph = 24;
+    int x = tx - pw / 2, y = (int)wr.top - ph - 2;
+    HMONITOR mon = MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfo(mon, &mi);
+    x = std::max((int)mi.rcWork.left, std::min(x, (int)mi.rcWork.right - pw));
+    if (y < mi.rcWork.top) y = (int)wr.bottom + 8;
+    if (wcscmp(old, t) != 0) SetWindowText(g_valTip, t);
+    SetWindowPos(g_valTip, HWND_TOPMOST, x, y, pw, ph, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+    InvalidateRect(g_valTip, nullptr, FALSE);
+}
+static void hideValTip() { if (g_valTip) ShowWindow(g_valTip, SW_HIDE); }
+static void hideGainPop() {
+    if (g_gainPop && IsWindowVisible(g_gainPop)) { ShowWindow(g_gainPop, SW_HIDE); g_gainPopClosed = GetTickCount(); }
+}
+// se cierra con clic fuera de la barra, con Esc o al mover/cambiar de tamano la ventana (se revisa desde el temporizador principal)
+static void gainPopPoll() {
+    if (!g_gainPop || !IsWindowVisible(g_gainPop)) return;
+    if (g_gain && GetCapture() == g_gain) return;   // mientras se arrastra la perilla la barra no se cierra, aunque el mouse salga de ella
+    if (GetAsyncKeyState(VK_ESCAPE) & 0x8000) { hideGainPop(); return; }
+    if (GetAsyncKeyState(VK_LBUTTON) & 0x8000 || GetAsyncKeyState(VK_RBUTTON) & 0x8000 || GetAsyncKeyState(VK_MBUTTON) & 0x8000) {
+        POINT cp;
+        GetCursorPos(&cp);
+        RECT pr;
+        GetWindowRect(g_gainPop, &pr);
+        if (!PtInRect(&pr, cp)) hideGainPop();
+    }
+}
+static void showGainPop() {
+    RECT r;
+    GetWindowRect(g_gainPill, &r);
+    const int pw = 250, ph = 42;
+    HMONITOR mon = MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    GetMonitorInfo(mon, &mi);
+    int x = (int)r.right - pw, y = (int)r.bottom + 4;
+    if (x < mi.rcWork.left) x = mi.rcWork.left;
+    if (x + pw > mi.rcWork.right) x = mi.rcWork.right - pw;
+    if (y + ph > mi.rcWork.bottom) y = (int)r.top - ph - 4;   // si no cabe debajo, se abre encima
+    SetWindowPos(g_gainPop, HWND_TOPMOST, x, y, pw, ph, SWP_SHOWWINDOW | SWP_NOACTIVATE);
+}
 static DWORD g_moreMenuClosedOnBtn = 0;
+// ---- portada en una ventana flotante (hasta 350 x 350 px, sin ampliar las mas pequenas, con su proporcion)
+static HWND g_coverWin = nullptr;
+static Gdiplus::Bitmap* g_coverFull = nullptr;
+static DWORD g_coverLostTick = 0;   // momento en que se cerro por clic fuera (evita reabrirla con el mismo clic en la miniatura)
+static RECT closeBtnRect(const RECT& rc) { return { rc.right - 34, rc.top + 8, rc.right - 8, rc.top + 34 }; }
+static LRESULT CALLBACK CoverWinProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_ERASEBKGND: return 1;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        RECT rc;
+        GetClientRect(h, &rc);
+        Graphics g(dc);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        if (g_coverFull) g.DrawImage(g_coverFull, 1, 1, (INT)rc.right - 2, (INT)rc.bottom - 2);
+        Pen bp(Col(RGB(78, 84, 96)), 1.f);
+        g.DrawRectangle(&bp, 0, 0, (INT)rc.right - 1, (INT)rc.bottom - 1);
+        const RECT cb = closeBtnRect(rc);   // boton para cerrar (esquina superior derecha)
+        POINT cp;
+        GetCursorPos(&cp);
+        ScreenToClient(h, &cp);
+        const bool hot = PtInRect(&cb, cp) != 0;
+        SolidBrush bb(Gdiplus::Color(hot ? 235 : 170, hot ? 200 : 20, hot ? 50 : 22, hot ? 60 : 30));
+        g.FillEllipse(&bb, (float)cb.left, (float)cb.top, (float)(cb.right - cb.left), (float)(cb.bottom - cb.top));
+        Pen xp(Col(RGB(255, 255, 255)), 2.f);
+        xp.SetStartCap(Gdiplus::LineCapRound); xp.SetEndCap(Gdiplus::LineCapRound);
+        const float cx = (cb.left + cb.right) / 2.f, cy = (cb.top + cb.bottom) / 2.f, d = 5.f;
+        g.DrawLine(&xp, cx - d, cy - d, cx + d, cy + d);
+        g.DrawLine(&xp, cx - d, cy + d, cx + d, cy - d);
+        g.Flush();
+        EndPaint(h, &ps);
+        return 0;
+    }
+    case WM_MOUSEMOVE: {
+        TRACKMOUSEEVENT te = { sizeof(te), TME_LEAVE, h, 0 };
+        TrackMouseEvent(&te);
+        InvalidateRect(h, nullptr, FALSE);
+        return 0;
+    }
+    case WM_MOUSELEAVE: InvalidateRect(h, nullptr, FALSE); return 0;
+    case WM_NCHITTEST: {   // arrastrar la imagen mueve la ventana; el boton de cerrar es cliente
+        POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
+        ScreenToClient(h, &p);
+        RECT rc;
+        GetClientRect(h, &rc);
+        const RECT cb = closeBtnRect(rc);
+        return PtInRect(&cb, p) ? HTCLIENT : HTCAPTION;
+    }
+    case WM_SETCURSOR: {
+        POINT p;
+        GetCursorPos(&p);
+        ScreenToClient(h, &p);
+        RECT rc;
+        GetClientRect(h, &rc);
+        const RECT cb = closeBtnRect(rc);
+        SetCursor(LoadCursor(nullptr, PtInRect(&cb, p) ? IDC_HAND : IDC_SIZEALL));
+        return TRUE;
+    }
+    case WM_LBUTTONUP: {
+        POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
+        RECT rc;
+        GetClientRect(h, &rc);
+        const RECT cb = closeBtnRect(rc);
+        if (PtInRect(&cb, p)) DestroyWindow(h);
+        return 0;
+    }
+    case WM_ACTIVATE:   // clic fuera de la imagen (o en otra ventana): se cierra
+        if (LOWORD(w) == WA_INACTIVE) { g_coverLostTick = GetTickCount(); DestroyWindow(h); }
+        return 0;
+    case WM_NCRBUTTONUP: case WM_RBUTTONUP: DestroyWindow(h); return 0;
+    case WM_KEYDOWN:
+        if (w == VK_ESCAPE) DestroyWindow(h);
+        return 0;
+    case WM_DESTROY:
+        if (g_coverWin == h) g_coverWin = nullptr;
+        delete g_coverFull; g_coverFull = nullptr;
+        return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void closeCoverWin() { if (g_coverWin) DestroyWindow(g_coverWin); }
+static void showCoverWin() {
+    if (g_coverWin) { DestroyWindow(g_coverWin); return; }   // segundo clic: se cierra
+    if (GetTickCount() - g_coverLostTick < 400) return;       // ese mismo clic ya la cerro al salir del foco
+    if (g_cur < 0 || g_cur >= (int)g_playlist.size() || isUrl(g_playlist[g_cur])) return;
+    AVFormatContext* fmt = nullptr;
+    if (openInput(&fmt, utf8(g_playlist[g_cur])) < 0) return;
+    Gdiplus::Bitmap* full = nullptr;
+    avformat_find_stream_info(fmt, nullptr);
+    for (unsigned i = 0; i < fmt->nb_streams && !full; i++) {
+        AVStream* st = fmt->streams[i];
+        if (!(st->disposition & AV_DISPOSITION_ATTACHED_PIC) || st->attached_pic.size <= 0) continue;
+        IStream* is = SHCreateMemStream(st->attached_pic.data, (UINT)st->attached_pic.size);
+        if (!is) continue;
+        {
+            Gdiplus::Bitmap src(is);
+            if (src.GetLastStatus() == Gdiplus::Ok && src.GetWidth() > 0 && src.GetHeight() > 0) {
+                const double iw = src.GetWidth(), ih = src.GetHeight();
+                const double sc = std::min(1.0, std::min(350.0 / iw, 350.0 / ih));   // nunca mayor de 350 x 350 ni ampliada
+                const int tw = std::max(1, (int)lround(iw * sc)), th = std::max(1, (int)lround(ih * sc));
+                full = new Gdiplus::Bitmap(tw, th, PixelFormat32bppPARGB);
+                Gdiplus::Graphics gg(full);
+                gg.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+                gg.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
+                gg.DrawImage(&src, Gdiplus::RectF(0, 0, (Gdiplus::REAL)tw, (Gdiplus::REAL)th), 0, 0, (Gdiplus::REAL)iw, (Gdiplus::REAL)ih, Gdiplus::UnitPixel);
+            }
+        }
+        is->Release();
+    }
+    closeInput(&fmt);
+    if (!full) return;
+    static bool reg = false;
+    if (!reg) {
+        WNDCLASSEX wc = { sizeof(wc) };
+        wc.lpfnWndProc = CoverWinProc;
+        wc.hInstance = GetModuleHandle(nullptr);
+        wc.hCursor = LoadCursor(nullptr, IDC_SIZEALL);
+        wc.hbrBackground = nullptr;
+        wc.lpszClassName = L"MiauCoverWin";
+        RegisterClassEx(&wc);
+        reg = true;
+    }
+    g_coverFull = full;
+    const int w = (int)full->GetWidth() + 2, h = (int)full->GetHeight() + 2;
+    RECT mr;
+    GetWindowRect(g_hwnd, &mr);
+    int x = mr.left + ((mr.right - mr.left) - w) / 2, y = mr.top + ((mr.bottom - mr.top) - h) / 2;
+    HMONITOR mon = MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetMonitorInfo(mon, &mi)) {
+        x = std::max((int)mi.rcWork.left, std::min(x, (int)mi.rcWork.right - w));
+        y = std::max((int)mi.rcWork.top, std::min(y, (int)mi.rcWork.bottom - h));
+    }
+    g_coverWin = CreateWindowEx(WS_EX_TOOLWINDOW, L"MiauCoverWin", L"", WS_POPUP, x, y, w, h, g_hwnd, nullptr, GetModuleHandle(nullptr), nullptr);
+    if (!g_coverWin) { delete g_coverFull; g_coverFull = nullptr; return; }
+    ShowWindow(g_coverWin, SW_SHOW);
+    SetForegroundWindow(g_coverWin);
+    SetFocus(g_coverWin);
+}
+
 static void showMoreMenu() {   // los 3 puntos de la barra: importar y exportar
     HMENU m = CreatePopupMenu();
     AppendMenu(m, MF_STRING, 1, TX(L"Importar playlist (.txt)"));
     AppendMenu(m, MF_STRING, 2, TX(L"Exportar la lista actual a .txt"));
+    AppendMenu(m, MF_SEPARATOR, 0, nullptr);
+    {   // MiauGain (en memoria, para la lista actual) y MiauSilence (global)
+        HMENU sub = CreatePopupMenu();
+        const bool on = g_mgOn.load();
+        const int tg = g_mgTarget.load();
+        AppendMenu(sub, MF_STRING | (on && tg == -14 ? MF_CHECKED : 0), 11, TX(L"Objetivo -14 LUFS (suave y limpio)"));
+        AppendMenu(sub, MF_STRING | (on && tg >= -12 ? MF_CHECKED : 0), 12, TX(L"Objetivo -12 LUFS (equilibrado)"));
+        AppendMenu(sub, MF_SEPARATOR, 0, nullptr);
+        AppendMenu(sub, MF_STRING | (on ? 0 : MF_GRAYED), 14, TX(L"Quitar MiauGain de esta lista"));
+        AppendMenu(m, MF_POPUP, (UINT_PTR)sub, TX(L"MiauGain: normalizar volumen de la lista"));
+    }
+    {
+        HMENU sub = CreatePopupMenu();
+        const bool on = g_silOn.load();
+        const int lv = g_silLvl.load();
+        AppendMenu(sub, MF_STRING | (!on ? MF_CHECKED : 0), 20, TX(L"Desactivado"));
+        AppendMenu(sub, MF_STRING | (on && lv == 26 ? MF_CHECKED : 0), 21, TX(L"Sensible: bajo -26 dBFS (salta voces muy bajas)"));
+        AppendMenu(sub, MF_STRING | (on && lv != 26 ? MF_CHECKED : 0), 22, TX(L"Normal: bajo -32 dBFS"));
+        AppendMenu(m, MF_POPUP | (on ? MF_CHECKED : 0), (UINT_PTR)sub, TX(L"MiauSilence: saltar silencios a inicio y fin"));
+    }
     RECT br;
     GetWindowRect(g_plMore, &br);
     SetForegroundWindow(g_hwnd);
@@ -3162,7 +4167,16 @@ static void showMoreMenu() {   // los 3 puntos de la barra: importar y exportar
     { POINT cp; GetCursorPos(&cp); if (PtInRect(&br, cp)) g_moreMenuClosedOnBtn = GetTickCount(); }
     if (cmd == 1) PostMessage(g_hwnd, WM_COMMAND, ID_PLIMP, 0);
     else if (cmd == 2) PostMessage(g_hwnd, WM_COMMAND, ID_PLEXP, 0);
+    else if (cmd == 11 || cmd == 12) mgActivateRam(cmd == 11 ? -14 : -12);
+    else if (cmd == 14) mgDeactivateRam();
+    else if (cmd == 20 || cmd == 21 || cmd == 22) {
+        if (cmd != 20) { g_silLvl = (cmd == 21) ? 26 : 32; regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"MiauSilenceLevel", g_silLvl.load()); }
+        g_silOn = (cmd != 20);
+        regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"MiauSilence", g_silOn.load() ? 1 : 0);
+        g_tailGen = -1; g_tailSkipAt = 0; g_silFadeOutAt = 0;   // se recalcula para la pista actual
+    }
 }
+static void resetControls();   // definida mas abajo (necesita la velocidad)
 static void showCaptureOptions() {
     HMENU m = CreatePopupMenu();
     std::wstring cur = captureDir();
@@ -3204,8 +4218,9 @@ static void showCaptureOptions() {
         AppendMenu(bm, MF_STRING | (ab == 2 ? MF_CHECKED : 0), 32, TX(L"Muy grande"));
         AppendMenu(m, MF_POPUP, (UINT_PTR)bm, TX(L"B\u00fafer de audio"));
     }
-    AppendMenu(m, MF_STRING, 4, TX(L"Asociar tipos de archivo\u2026"));
+    AppendMenu(m, MF_STRING, 4, TX(L"Hacer de MiauPlayer mi reproductor predeterminado\u2026"));
     AppendMenu(m, MF_SEPARATOR, 0, nullptr);
+    AppendMenu(m, MF_STRING, 9, TX(L"Restablecer controles"));
     AppendMenu(m, MF_STRING, 8, TX(L"Acerca de MiauPlayer"));
     RECT br;
     GetWindowRect(GetDlgItem(g_hwnd, ID_SNAPOPT), &br);
@@ -3217,6 +4232,7 @@ static void showCaptureOptions() {
     else if (cmd == 3) { g_capDir.clear(); saveCaptureDir(); g_lastCapture.clear(); }
     else if (cmd == 4) associateFileTypes();
     else if (cmd == 8) showAbout();
+    else if (cmd == 9) resetControls();
     else if (cmd >= 30 && cmd <= 32) { g_audioBuf = cmd - 30; regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"AudioBuf", (DWORD)(cmd - 30)); }
     else if (cmd == 6) changePlaylistDir();
     else if (cmd == 7) applyPlaylistDir(std::wstring());
@@ -3367,9 +4383,112 @@ static void doSavePlaylist() {
         return;
     }
     g_loadedPl = name;
+    g_loadedSnap = g_playlist;
     refreshSavedLists();
     for (size_t i = 0; i < g_savedNames.size(); i++)
         if (_wcsicmp(g_savedNames[i].c_str(), name.c_str()) == 0) { SendMessage(g_plList, LB_SETCURSEL, i, 0); break; }
+    if (g_mgOn.load()) mgStart(g_mgFileHas && g_mgFileOn);   // MiauGain: las pistas nuevas se analizan solas (y se guardan en la lista si MiauGain esta en su fichero)
+}
+
+// MiauGain desde la lista de reproduccion (panel izquierdo): solo en memoria, sin escribir ningun fichero
+static void mgActivateRam(int target) {
+    g_mgTarget = target;
+    g_mgOn = true;
+    mgStart(false);
+    if (g_cur >= 0 && g_cur < (int)g_playlist.size()) mgOnTrack(g_playlist[g_cur]);
+    updateLabels();
+    InvalidateRect(g_hwnd, nullptr, FALSE);
+}
+static void mgDeactivateRam() {
+    ++g_mgGen;   // cancela el analisis en curso
+    g_mgRunning = false; g_mgPersistJob = false;
+    g_mgStatus.clear(); g_mgStatusUntil = 0;
+    if (g_mgOn.exchange(false)) mgSetGain(0.0);
+    updateLabels();
+    InvalidateRect(g_hwnd, nullptr, FALSE);
+}
+// si la lista guardada es la que esta cargada, su estado de MiauGain se actualiza con lo que dice el fichero
+static void mgSyncLoaded(const std::wstring& name) {
+    if (g_loadedPl.empty() || _wcsicmp(g_loadedPl.c_str(), name.c_str()) != 0) return;
+    MgFileCtx c;
+    if (!mgReadFile(name, c)) return;
+    const bool was = g_mgOn.load();
+    ++g_mgGen; g_mgRunning = false; g_mgPersistJob = false; g_mgLiveFile = false;
+    g_mg = c.map;
+    g_mgFileHas = c.has; g_mgFileOn = c.on; g_mgFileTarget = c.target;
+    g_mgTarget = c.target;
+    g_mgOn = c.has && c.on;
+    if (g_cur >= 0 && g_cur < (int)g_playlist.size()) { if (g_mgOn.load()) mgOnTrack(g_playlist[g_cur]); else if (was) mgSetGain(0.0); }
+    updateLabels();
+    InvalidateRect(g_hwnd, nullptr, FALSE);
+}
+// MiauGain desde una lista guardada (panel derecho): las mediciones se guardan en el fichero de esa lista (cargada o no)
+static void mgFileActivate(const std::wstring& name, int target) {
+    MgFileCtx c;
+    if (!mgReadFile(name, c)) return;
+    std::vector<std::wstring> todo;
+    std::unordered_map<std::wstring, bool> seen;
+    for (auto& l : c.lines) {
+        const std::wstring p = expandPortablePath(l);
+        if (isUrl(p) || mgFindIn(c.map, p)) continue;
+        const std::wstring k = mgKey(p);
+        if (seen[k]) continue;
+        seen[k] = true;
+        todo.push_back(p);
+    }
+    c.has = true; c.on = true; c.target = target;
+    if (todo.empty()) {
+        mgWriteFile(name, c);
+        mgSyncLoaded(name);
+        g_mgStatus = std::wstring(TX(L"MiauGain: lista normalizada: ")) + name;
+        g_mgStatusUntil = GetTickCount() + 7000;
+        return;
+    }
+    const bool loaded = !g_loadedPl.empty() && _wcsicmp(g_loadedPl.c_str(), name.c_str()) == 0;
+    if (loaded && g_cur >= 0 && g_cur < (int)g_playlist.size()) mgPrioritize(todo, g_playlist[g_cur]);   // primero la que suena y las siguientes
+    MgJob* job = new MgJob();
+    job->standalone = true;
+    job->gen = ++g_mgGenS;
+    job->paths = todo;
+    job->list = name;
+    job->ctx = c;
+    job->target = target;
+    g_mgStatus = std::wstring(TX(L"MiauGain: analizando ")) + L"0/" + std::to_wstring(todo.size());
+    g_mgStatusUntil = 0;
+    if (loaded) {   // la lista suena ahora: MiauGain se activa ya y cada pista usa su ganancia en cuanto se mide
+        ++g_mgGen; g_mgPersistJob = false;
+        for (auto& kv : c.map) g_mg[kv.first] = kv.second;
+        g_mgFileHas = true; g_mgFileOn = true; g_mgFileTarget = target; g_mgTarget = target;
+        g_mgOn = true; g_mgRunning = true; g_mgLiveFile = true;
+        if (g_cur >= 0 && g_cur < (int)g_playlist.size()) mgOnTrack(g_playlist[g_cur]);
+        updateLabels();
+        InvalidateRect(g_hwnd, nullptr, FALSE);
+    }
+    mgLaunch(job);
+}
+static void mgFileDeactivate(const std::wstring& name) {
+    ++g_mgGenS;   // cancela un analisis en curso de listas guardadas
+    if (g_mgLiveFile) {   // la lista cargada se estaba analizando con MiauGain ya activo: se apaga
+        g_mgLiveFile = false; g_mgRunning = false;
+        ++g_mgGen;
+        if (g_mgOn.exchange(false)) mgSetGain(0.0);
+        g_mgFileHas = false; g_mgFileOn = false;
+    }
+    MgFileCtx c;
+    if (!mgReadFile(name, c) || !c.has) return;
+    c.on = false;
+    mgWriteFile(name, c);
+    mgSyncLoaded(name);
+    g_mgStatus.clear(); g_mgStatusUntil = 0;
+}
+static void mgOnSDone(MgSDone* d) {
+    if (d->gen == g_mgGenS.load()) {
+        g_mgStatus = std::wstring(TX(L"MiauGain: lista normalizada: ")) + d->list;
+        g_mgStatusUntil = GetTickCount() + 7000;
+        if (d->ok) mgSyncLoaded(d->list);
+        else if (g_mgLiveFile) { g_mgLiveFile = false; g_mgRunning = false; }   // no se pudo guardar: MiauGain sigue activo en memoria
+    }
+    delete d;
 }
 
 static void doImportPlaylist() {
@@ -3384,8 +4503,8 @@ static void doImportPlaylist() {
     o.lpstrTitle = TX(L"Importar playlist (.txt)");
     o.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
     if (!GetOpenFileNameW(&o)) return;
-    std::vector<std::wstring> lines;
-    if (!readPlaylistFile(buf, lines) || lines.empty()) {
+    std::vector<std::wstring> lines, impMeta;
+    if (!readPlaylistFile(buf, lines, &impMeta) || lines.empty()) {
         MessageBoxW(g_hwnd, TX(L"El archivo no contiene rutas de canciones (una por l\u00ednea)."), L"MiauPlayer", MB_OK | MB_ICONWARNING);
         return;
     }
@@ -3396,10 +4515,11 @@ static void doImportPlaylist() {
     if (GetFileAttributesW(plPath(name).c_str()) != INVALID_FILE_ATTRIBUTES &&
         MessageBoxW(g_hwnd, (TX(L"Ya existe una playlist llamada \u201c") + name + TX(L"\u201d. \u00bfReemplazarla?")).c_str(), L"MiauPlayer", MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
-    if (!writeLinesFile(plPath(name), portableLines(lines))) {
+    { std::vector<std::wstring> all = portableLines(lines); all.insert(all.end(), impMeta.begin(), impMeta.end());
+      if (!writeLinesFile(plPath(name), all)) {
         MessageBoxW(g_hwnd, (TX(L"No se pudo guardar el archivo en:\n") + plDir()).c_str(), L"MiauPlayer", MB_OK | MB_ICONERROR);
         return;
-    }
+      } }
     refreshSavedLists();
     for (size_t i = 0; i < g_savedNames.size(); i++)
         if (_wcsicmp(g_savedNames[i].c_str(), name.c_str()) == 0) { SendMessage(g_plList, LB_SETCURSEL, i, 0); break; }
@@ -3423,7 +4543,7 @@ static void doExportCurrent() {   // exporta la lista actual (columna izquierda)
     o.lpstrDefExt = L"txt";
     o.lpstrTitle = TX(L"Exportar la lista actual a .txt");
     o.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
-    if (GetSaveFileNameW(&o) && !writeLinesFile(buf, portableLines(g_playlist)))
+    if (GetSaveFileNameW(&o) && !writeLinesFile(buf, playlistLinesWithMg()))
         MessageBoxW(g_hwnd, TX(L"No se pudo exportar el archivo."), L"MiauPlayer", MB_OK | MB_ICONERROR);
 }
 
@@ -3459,11 +4579,25 @@ static void showPlMenu(int idx, POINT pt) {
     AppendMenu(m, MF_STRING, 1, TX(L"Reproducir"));
     AppendMenu(m, MF_STRING, 2, TX(L"Exportar a .txt\u2026"));
     AppendMenu(m, MF_SEPARATOR, 0, nullptr);
+    {   // MiauGain: las mediciones se guardan en el fichero de esta lista
+        MgFileCtx fc;
+        mgReadFile(name, fc);
+        const bool on = fc.has && fc.on;
+        HMENU sub = CreatePopupMenu();
+        AppendMenu(sub, MF_STRING | (on && fc.target == -14 ? MF_CHECKED : 0), 11, TX(L"Objetivo -14 LUFS (suave y limpio)"));
+        AppendMenu(sub, MF_STRING | (on && fc.target >= -12 ? MF_CHECKED : 0), 12, TX(L"Objetivo -12 LUFS (equilibrado)"));
+        AppendMenu(sub, MF_SEPARATOR, 0, nullptr);
+        AppendMenu(sub, MF_STRING | (on ? 0 : MF_GRAYED), 14, TX(L"Quitar MiauGain de esta lista"));
+        AppendMenu(m, MF_POPUP, (UINT_PTR)sub, TX(L"MiauGain: normalizar volumen de la lista"));
+    }
+    AppendMenu(m, MF_SEPARATOR, 0, nullptr);
     AppendMenu(m, MF_STRING, 3, TX(L"Eliminar"));
     SetForegroundWindow(g_hwnd);
     const int cmd = TrackPopupMenu(m, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, 0, g_hwnd, nullptr);
     DestroyMenu(m);
-    if (cmd == 1) loadPlaylist(name);
+    if (cmd == 11 || cmd == 12) mgFileActivate(name, cmd == 11 ? -14 : -12);
+    else if (cmd == 14) mgFileDeactivate(name);
+    else if (cmd == 1) { if (confirmReplaceTemp(name)) loadPlaylist(name); }
     else if (cmd == 2) exportPlaylist(name);
     else if (cmd == 3) deletePlaylist(name);
 }
@@ -3473,7 +4607,7 @@ static void drawPlItem(const DRAWITEMSTRUCT* di) {
     if ((int)di->itemID < 0) return;
     HDC dc = di->hDC;
     RECT r = di->rcItem;
-    fillRect(dc, r, C_PANEL);
+    fillRect(dc, r, plBg());
     const bool sel = (di->itemState & ODS_SELECTED) != 0;
     wchar_t txt[256] = L"";
     SendMessage(di->hwndItem, LB_GETTEXT, di->itemID, (LPARAM)txt);
@@ -3486,17 +4620,17 @@ static void drawPlItem(const DRAWITEMSTRUCT* di) {
             rrPath(p, r.left + 6.5f, r.top + 2.5f, (float)(r.right - r.left) - 13.f, (float)(r.bottom - r.top) - 5.f, 8.f);
             if (loaded) {
                 Gdiplus::LinearGradientBrush lg(PointF((float)r.left, (float)r.top), PointF((float)r.left, (float)r.bottom),
-                                                Col(RGB(240, 218, 218)), Col(RGB(222, 184, 184)));
+                                                g_plDark ? Col(RGB(62, 36, 50)) : Col(RGB(240, 218, 218)), g_plDark ? Col(RGB(50, 28, 40)) : Col(RGB(222, 184, 184)));
                 g.FillPath(&lg, &p);
-                Pen bp(Col(RGB(206, 164, 164)), 1.f);
+                Pen bp(g_plDark ? Col(RGB(112, 62, 82)) : Col(RGB(206, 164, 164)), 1.f);
                 g.DrawPath(&bp, &p);
             } else {
-                SolidBrush sb(Col(RGB(230, 233, 237)));
+                SolidBrush sb(g_plDark ? Col(RGB(38, 42, 50)) : Col(RGB(230, 233, 237)));
                 g.FillPath(&sb, &p);
             }
         }
         const float cy = (r.top + r.bottom) / 2.f;
-        drawIcon(g, loaded ? ICO_PLAY : ICO_LIST, r.left + 18.f, cy - 7.f, 14.f, RGB(58, 63, 71));
+        drawIcon(g, loaded ? ICO_PLAY : ICO_LIST, r.left + 18.f, cy - 7.f, 14.f, plIco());
         g.Flush();
     }
     RECT tr = r;
@@ -3504,7 +4638,7 @@ static void drawPlItem(const DRAWITEMSTRUCT* di) {
     tr.right -= 12;
     SelectObject(dc, loaded ? g_fontBold : g_font);
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(43, 47, 54));
+    SetTextColor(dc, plTxt());
     DrawText(dc, txt, -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     drawDropLine(di);
 }
@@ -3541,6 +4675,7 @@ static void clearPlaylist() {
     g_duration = 0;
     g_posSec = 0;
     g_status.clear();
+    mgReset();
     g_playlist.clear();
     SendMessage(g_list, LB_RESETCONTENT, 0, 0);
     g_cur = -1;
@@ -3705,7 +4840,7 @@ static void drawListItem(const DRAWITEMSTRUCT* di) {
     if ((int)di->itemID < 0) return;
     HDC dc = di->hDC;
     RECT r = di->rcItem;
-    fillRect(dc, r, C_PANEL);
+    fillRect(dc, r, plBg());
     const bool cur = (int)di->itemID == g_cur;
     const bool sel = (di->itemState & ODS_SELECTED) != 0;
     wchar_t txt[512] = L"";
@@ -3718,16 +4853,16 @@ static void drawListItem(const DRAWITEMSTRUCT* di) {
             rrPath(p, r.left + 6.5f, r.top + 2.5f, (float)(r.right - r.left) - 13.f, (float)(r.bottom - r.top) - 5.f, 8.f);
             if (cur) {
                 Gdiplus::LinearGradientBrush lg(PointF((float)r.left, (float)r.top), PointF((float)r.left, (float)r.bottom),
-                                                Col(RGB(240, 218, 218)), Col(RGB(222, 184, 184)));
+                                                g_plDark ? Col(RGB(62, 36, 50)) : Col(RGB(240, 218, 218)), g_plDark ? Col(RGB(50, 28, 40)) : Col(RGB(222, 184, 184)));
                 g.FillPath(&lg, &p);
-                Pen bp(Col(RGB(206, 164, 164)), 1.f);
+                Pen bp(g_plDark ? Col(RGB(112, 62, 82)) : Col(RGB(206, 164, 164)), 1.f);
                 g.DrawPath(&bp, &p);
             } else {
-                SolidBrush sb(Col(RGB(230, 233, 237)));
+                SolidBrush sb(g_plDark ? Col(RGB(38, 42, 50)) : Col(RGB(230, 233, 237)));
                 g.FillPath(&sb, &p);
             }
         }
-        if (cur) drawIcon(g, ICO_PLAY, r.left + 20.f, (r.top + r.bottom) / 2.f - 7.f, 14.f, RGB(58, 63, 71));
+        if (cur) drawIcon(g, ICO_PLAY, r.left + 20.f, (r.top + r.bottom) / 2.f - 7.f, 14.f, plIco());
         g.Flush();
     }
     RECT tr = r;
@@ -3735,25 +4870,31 @@ static void drawListItem(const DRAWITEMSTRUCT* di) {
     tr.right -= 10;
     SelectObject(dc, cur ? g_fontBold : g_font);
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, RGB(43, 47, 54));
+    SetTextColor(dc, plTxt());
     DrawText(dc, txt, -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
     drawDropLine(di);
 }
 
 // ------------------------------------------------------------ textos, etiquetas, volumen
+static void setTextIf(HWND w, const wchar_t* t) {   // solo cambia el texto si es distinto (evita parpadeos)
+    wchar_t cur[160] = L"";
+    GetWindowText(w, cur, 160);
+    if (wcscmp(cur, t) != 0) SetWindowText(w, t);
+}
 static void updateLabels() {
-    float g = g_gainDb;
     wchar_t b[128];
-    swprintf(b, 128, TX(L"Ganancia: %+.1f dB  (%.0f%%)"), g, powf(10.f, g / 20.f) * 100.f);
-    SetWindowText(g_gainTxt, b);
-    static const wchar_t* names[3] = { TX(L"Graves"), TX(L"Medios"), TX(L"Agudos") };
-    for (int i = 0; i < 3; i++) {
-        swprintf(b, 128, L"%ls %+.0f dB", names[i], (float)g_eqDb[i]);
-        SetWindowText(g_eqTxt[i], b);
-    }
-    swprintf(b, 128, TX(L"Volumen: %.0f%%%ls"), g_vol01.load() * 100.f, g_muted.load() ? TX(L"  (silencio)") : L"");
-    SetWindowText(g_volTxt, b);
-    SetWindowText(g_mute, g_muted.load() ? TX(L"Activar") : TX(L"Silencio"));
+    const float g = g_gainDb;
+    if (g == (float)(int)g) swprintf(b, 128, L"%+.0f dB", g); else swprintf(b, 128, L"%+.1f dB", g);
+    setTextIf(g_gainTxt, b);
+    setTextIf(g_gainPill, (g_mgOn.load() && !g_mgManual) ? L"MiauGain" : TX(L"Ganancia"));
+    setTextIf(g_eqTxt[0], TX(L"Graves"));
+    setTextIf(g_eqTxt[1], TX(L"Medios"));
+    setTextIf(g_eqTxt[2], TX(L"Agudos"));
+    swprintf(b, 128, L"%.0f%%", g_vol01.load() * 100.f);
+    setTextIf(g_volVal, b);
+    static int lastMt = -1;
+    const int mt = (g_muted.load() || g_vol01.load() <= 0.001f) ? 1 : 0;
+    if (mt != lastMt) { lastMt = mt; InvalidateRect(g_mute, nullptr, FALSE); }
 }
 
 static void setVolume(float v) {
@@ -3811,8 +4952,10 @@ static int ncHeightOf(HWND h) {
     if (h && GetWindowRect(h, &wr) && GetClientRect(h, &cr) && cr.bottom > 0) return (int)(wr.bottom - wr.top) - (int)cr.bottom;
     return 0;   // la ventana no tiene marco clasico: el area cliente es toda la ventana (WM_NCCALCSIZE)
 }
-static const int MIN_W = 600, MIN_H_FULL = 568;
-static const int PANEL_TOP_NOVIDEO = CAP_H + BAND_H + 8 + 96 + 4 + 22 + 30 * 2 + 38 + 54;   // y donde empieza el panel de listas (sin video)
+static const int PL_GAP = 10;   // separacion entre el ecualizador y la barra de la lista de reproduccion (abierta u oculta)
+static const int MIN_W = 600, MIN_H_FULL = 568 + PL_GAP;   // la fila del panel tiene al menos 110 px; ver layout()
+static const int ROWA_H = 52, ROWB_H = 40, EQ_H = 58;   // filas: volumen/ganancia, limitador/iconos, ecualizador
+static const int PANEL_TOP_NOVIDEO = CAP_H + BAND_H + 8 + 96 + 4 + 22 + ROWA_H + ROWB_H + EQ_H + PL_GAP;   // y donde empieza el panel de listas (sin video)
 static int minOuterH(HWND h, bool collapsed) {
     return collapsed ? PANEL_TOP_NOVIDEO + 36 + MARGIN + ncHeightOf(h) : MIN_H_FULL;
 }
@@ -3886,8 +5029,10 @@ static void layout(int w, int h) {
 
     int y = CAP_H + BAND_H + 8;
     const int rowH = 30, sliderH = 24;
-    const int lowerH = 22 + rowH * 2 + 38 + 54;
-    const int waveH = video ? 52 : 96;
+    const int lowerH = 22 + ROWA_H + ROWB_H + EQ_H + PL_GAP;
+    // lista oculta y sin video: el alto que sobra lo toma la forma de onda, asi la ventana (o al maximizar) se llena sin dejar vacio
+    const int extraH = (!video && g_plCollapsed) ? std::max(0, h - (PANEL_TOP_NOVIDEO + 36 + M)) : 0;
+    const int waveH = video ? 52 : 96 + extraH;
     if (video) {
         int vh = std::max(100, h - y - M - (waveH + 8) - lowerH);
         g_videoRect = { M, y, M + ww, y + vh };
@@ -3900,18 +5045,33 @@ static void layout(int w, int h) {
     }
     g_waveRect = { M, y, M + ww, y + waveH };
     y += waveH + 4;
-    moveCtl(g_time, M + 2, y, ww, 18, TRUE);
+    const bool covOn = g_cover != nullptr;
+    {   // con portada: el tiempo y el estado van alineados a la derecha; sin portada, a la izquierda
+        const LONG_PTR st = GetWindowLongPtr(g_time, GWL_STYLE);
+        const LONG_PTR want = covOn ? ((st & ~(LONG_PTR)0x1FL) | SS_RIGHT) : (st & ~(LONG_PTR)0x1FL);
+        if (want != st) { SetWindowLongPtr(g_time, GWL_STYLE, want); InvalidateRect(g_time, nullptr, TRUE); }
+    }
+    const int timeY0 = y;
+    moveCtl(g_time, M + (covOn ? 80 : 2), y, ww - (covOn ? 80 : 2), 18, TRUE);
     y += 22;
-    moveCtl(g_volTxt, M + 2, y, 190, 22, TRUE);
-    moveCtl(g_vol, M + 200, y - 4, std::max(100, ww - 200 - 112), sliderH, TRUE);
-    moveCtl(g_mute, M + ww - 98, y - 3, 98, 26, TRUE);
-    y += rowH;
-    moveCtl(g_gainTxt, M + 2, y, 190, 22, TRUE);
-    moveCtl(g_gain, M + 200, y - 4, std::max(100, ww - 200 - 112), sliderH, TRUE);
-    moveCtl(GetDlgItem(g_hwnd, ID_RESET), M + ww - 98, y - 3, 98, 26, TRUE);
-    y += rowH;
-    moveCtl(g_limit, M, y, 190, 24, TRUE);
-    moveCtl(g_peakChk, M + 200, y, 66, 24, TRUE);
+    {   // volumen y ganancia en una sola fila; la portada (si el tema la tiene) queda a la izquierda
+        const bool cov = g_cover != nullptr;
+        const int cx0 = M + (cov ? 80 : 0), cwid = ww - (cov ? 80 : 0);
+        g_coverRect = cov ? RECT{ M, timeY0, M + 70, timeY0 + 70 } : RECT{ 0, 0, 0, 0 };   // portada grande: ocupa la fila del tiempo y la de volumen
+        const int cy = y + 24;
+        const int btnW = 84, valW = 58, gainW = btnW + 6 + valW;
+        const int vw = cwid - gainW - 16, gx0 = cx0 + vw + 16;
+        moveCtl(g_mute, cx0, cy - 14, 28, 28, TRUE);
+        moveCtl(g_volTxt, cx0 + 32, cy - 10, 70, 20, TRUE);
+        const int vsx = cx0 + 32 + 72, vpw = 44;
+        moveCtl(g_vol, vsx, cy - 12, std::max(40, cx0 + vw - vsx - vpw - 2), sliderH, TRUE);
+        moveCtl(g_volVal, cx0 + vw - vpw, cy - 10, vpw, 20, TRUE);
+        moveCtl(g_gainPill, gx0, cy - 13, btnW, 26, TRUE);       // el boton "Ganancia" abre la barra flotante
+        moveCtl(g_gainTxt, gx0 + btnW + 6, cy - 10, valW, 20, TRUE);   // ganancia en tiempo real
+    }
+    y += ROWA_H;
+    moveCtl(g_limit, M, y, 160, 24, TRUE);
+    moveCtl(g_peakChk, M + 170, y, 66, 24, TRUE);
     {
         const int ibw = 38, ibh = 34, gp = 6;
         auto bx = [&](int i) { return M + ww - (i + 1) * ibw - i * gp; };   // i = 0 es el de mas a la derecha
@@ -3920,22 +5080,24 @@ static void layout(int w, int h) {
         moveCtl(GetDlgItem(g_hwnd, ID_SNAPOPT), bx(2), y - 1, ibw, ibh, TRUE);
         moveCtl(GetDlgItem(g_hwnd, ID_SNAPDIR), bx(3), y - 1, ibw, ibh, TRUE);
         moveCtl(GetDlgItem(g_hwnd, ID_SNAP), bx(4), y - 1, ibw, ibh, TRUE);
-        moveCtl(g_peakTxt, M + 270, y + 2, std::max(10, ww - 270 - (5 * ibw + 4 * gp + 10)), 22, TRUE);
+        moveCtl(g_peakTxt, M + 244, y + 2, std::max(10, ww - 244 - (5 * ibw + 4 * gp + 10)), 22, TRUE);
     }
-    y += 38;
+    y += ROWB_H;
     int cw = ww / 3;
     for (int i = 0; i < 3; i++) {
-        moveCtl(g_eqTxt[i], M + 2 + i * cw, y, cw - 8, 18, TRUE);
-        moveCtl(g_eq[i], M + i * cw, y + 18, cw - 8, sliderH, TRUE);
+        const int ex = M + i * cw;
+        moveCtl(g_eqTxt[i], ex + 2, y + 3, 56, 20, TRUE);
+        moveCtl(g_eqBtn[i], ex + 60, y, 62, 26, TRUE);
+        moveCtl(g_eq[i], ex, y + 28, cw - 8, sliderH, TRUE);
     }
-    y += 54;
+    y += EQ_H + PL_GAP;
     g_plMid = 0;
     g_panelFloating = video && g_listFloat;
     if (video && !g_listFloat) {
         ShowWindow(g_list, SW_HIDE);
         ShowWindow(g_plList, SW_HIDE);
         ShowWindow(g_plNew, SW_HIDE); ShowWindow(g_plSave, SW_HIDE); ShowWindow(g_plImp, SW_HIDE); ShowWindow(g_plExp, SW_HIDE);
-        ShowWindow(g_plMore, SW_HIDE); ShowWindow(g_plCol, SW_HIDE);
+        ShowWindow(g_plMore, SW_HIDE); ShowWindow(g_plCol, SW_HIDE); ShowWindow(g_plEnd, SW_HIDE);
         g_panelRect = { 0, 0, 0, 0 };
     } else {
         RECT pr;
@@ -3961,15 +5123,18 @@ static void layout(int w, int h) {
             SelectObject(tdc, of);
             ReleaseDC(g_hwnd, tdc);
             moveCtl(g_plCol, pr.left + 18 + tsz.cx + 4, byy, bsz, bsz, TRUE);
+            g_plColRight = pr.left + 18 + tsz.cx + 4 + bsz;
+            moveCtl(g_plEnd, pr.right - 10 - bsz, byy, bsz, bsz, TRUE);   // icono de lista al final de la barra oculta: tambien muestra las listas
         }
         if (g_plCollapsed) {
             ShowWindow(g_list, SW_HIDE); ShowWindow(g_plList, SW_HIDE);
             ShowWindow(g_plNew, SW_HIDE); ShowWindow(g_plSave, SW_HIDE); ShowWindow(g_plImp, SW_HIDE); ShowWindow(g_plExp, SW_HIDE); ShowWindow(g_plMore, SW_HIDE);
         } else {
-            moveCtl(g_list, pr.left, pr.top + hdr, lw, lh, TRUE);
-            SetWindowRgn(g_list, CreateRoundRectRgn(0, -24, lw + 25, lh + 1, 24, 24), TRUE);       // redondea abajo-izquierda
-            moveCtl(g_plList, mid + 1, pr.top + hdr, rw, lh, TRUE);
-            SetWindowRgn(g_plList, CreateRoundRectRgn(-24, -24, rw + 1, lh + 1, 24, 24), TRUE);    // redondea abajo-derecha
+            const int ins = g_plDark ? 2 : 0;   // en modo oscuro las listas dejan ver el contorno degradado del panel
+            moveCtl(g_list, pr.left + ins, pr.top + hdr, lw - ins, lh - ins, TRUE);
+            SetWindowRgn(g_list, CreateRoundRectRgn(0, -24, lw - ins + 25, lh - ins + 1, 24, 24), TRUE);       // redondea abajo-izquierda
+            moveCtl(g_plList, mid + 1, pr.top + hdr, rw - ins, lh - ins, TRUE);
+            SetWindowRgn(g_plList, CreateRoundRectRgn(-24, -24, rw - ins + 1, lh - ins + 1, 24, 24), TRUE);    // redondea abajo-derecha
             int bx = mid - 10 - bsz;   // nueva | guardar | mas opciones (importar / exportar), al final de la cabecera izquierda
             moveCtl(g_plMore, bx, byy, bsz, bsz, TRUE); bx -= bsz + 2;
             moveCtl(g_plSave, bx, byy, bsz, bsz, TRUE); bx -= bsz + 2;
@@ -3981,11 +5146,13 @@ static void layout(int w, int h) {
             BringWindowToTop(g_plNew); BringWindowToTop(g_plSave); BringWindowToTop(g_plMore);
         }
         ShowWindow(g_plCol, SW_SHOW); BringWindowToTop(g_plCol);
+        ShowWindow(g_plEnd, SW_HIDE);   // sin modo oculto: el icono del final ya no se usa
     }
     // si la ventana quedo mas baja que el minimo actual (p. ej. al abrir un video con la lista oculta), se corrige
     if (!g_fullscreen && !IsZoomed(g_hwnd)) {
         RECT wr; GetWindowRect(g_hwnd, &wr);
-        if ((int)(wr.bottom - wr.top) < minOuterH(g_hwnd, g_plCollapsed && !video)) PostMessage(g_hwnd, WM_APP_FIXMIN, 0, 0);
+        const int need = minOuterH(g_hwnd, g_plCollapsed && !video);
+        if ((int)(wr.bottom - wr.top) < need) PostMessage(g_hwnd, WM_APP_FIXMIN, 0, 0);
     }
     if (g_hasVideo) rescaleLastFrame();
     // repintar ventana y TODOS los controles hijos: al mover/redimensionar controles Windows copia pixeles
@@ -3993,6 +5160,25 @@ static void layout(int w, int h) {
     // Mientras se estira la ventana con el mouse se pintan los hijos de inmediato (RDW_UPDATENOW): si no, Windows los
     // deja "en blanco" unos instantes hasta que le toca repintarlos.
     RedrawWindow(g_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | (g_liveSize ? RDW_UPDATENOW : 0));
+}
+
+static void applyListTheme() {   // barras de desplazamiento oscuras o claras en las dos listas
+    typedef HRESULT (WINAPI* SetWT)(HWND, LPCWSTR, LPCWSTR);
+    static SetWT fn = nullptr;
+    static bool tried = false;
+    if (!tried) { tried = true; HMODULE m = LoadLibraryW(L"uxtheme.dll"); if (m) fn = (SetWT)GetProcAddress(m, "SetWindowTheme"); }
+    if (!fn) return;
+    fn(g_list, g_plDark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+    fn(g_plList, g_plDark ? L"DarkMode_Explorer" : L"Explorer", nullptr);
+}
+static void setPlDark(bool d) {
+    if (d == g_plDark) return;
+    g_plDark = d;
+    regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"PlaylistDark", d ? 1 : 0);
+    applyListTheme();
+    RECT cr; GetClientRect(g_hwnd, &cr);
+    layout(cr.right, cr.bottom);
+    RedrawWindow(g_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
 }
 
 static void setPlCollapsed(bool c) {   // oculta/muestra el panel de listas; la ventana se encoge o recupera su alto
@@ -4059,6 +5245,32 @@ static void resetSpeed() {
     updateSpeedUI();
 }
 
+// Opcion "Restablecer controles": velocidad, ganancia, ecualizador, MiauGain (en memoria) y MiauSilence, de un golpe.
+// No toca los ajustes que una lista guardada tiene en su fichero (MiauGain de la lista cargada se queda como esta).
+static void resetControls() {
+    resetSpeed();
+    const bool fileMg = g_mgFileHas && g_mgFileOn;   // la lista cargada es guardada y usa MiauGain: se respeta
+    if (!fileMg) {
+        mgDeactivateRam();
+        g_mgManual = true;
+        g_gainDb = 0.f;
+        SendMessage(g_gain, TBM_SETPOS, TRUE, 0);
+        InvalidateRect(g_gain, nullptr, FALSE);
+    }
+    for (int i = 0; i < 3; i++) {
+        g_eqDb[i] = 0.f;
+        SendMessage(g_eq[i], TBM_SETPOS, TRUE, 0);
+        InvalidateRect(g_eq[i], nullptr, FALSE);
+    }
+    if (g_silOn.load()) {
+        g_silOn = false;
+        regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"MiauSilence", 0);
+        g_tailGen = -1; g_tailSkipAt = 0; g_silFadeOutAt = 0;
+    }
+    updateLabels();
+    InvalidateRect(g_hwnd, nullptr, FALSE);
+}
+
 static void relayout() {
     RECT rc;
     GetClientRect(g_hwnd, &rc);
@@ -4073,7 +5285,7 @@ static void toggleFullscreen() {
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfo(MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST), &mi);
         g_fullscreen = true;
-        g_fsVisible = true; g_fsLastMove = GetTickCount(); g_fsDrag = 0; g_fsHot = 0; g_fsVolHover = false; g_fsLastPos = { -1, -1 };
+        g_fsVisible = true; g_fsLastMove = GetTickCount(); g_fsDrag = 0; g_fsHot = 0; g_fsVolHover = false; g_fsSpdHover = false; g_fsLastPos = { -1, -1 };
         SetWindowLong(g_hwnd, GWL_STYLE, (g_savedStyle & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
         SetWindowPos(g_hwnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
                      mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
@@ -4211,7 +5423,7 @@ static void paintWave(HDC hdc) {
                 // ganancia) sube muy poco y nunca llena todo el contenedor (tope ~90%)
                 const float ad = a / tpk;
                 const float fh = ad <= 1.f ? ad * WAVE_REF : WAVE_REF + (0.90f - WAVE_REF) * (1.f - expf(-(ad - 1.f) * 2.5f));
-                int hh = (int)(fh * (mid - 3));
+                int hh = (int)(fh * (std::min(H, 96) / 2 - 3));   // altura normal de la onda; si el recuadro crece (lista oculta) la onda queda centrada
                 SelectObject(dc, clip ? pClip : (x <= playX ? pPlay : pRest));
                 MoveToEx(dc, x, mid - hh, nullptr);
                 LineTo(dc, x, mid + hh + 1);
@@ -4271,12 +5483,6 @@ static void paintCaption(HDC dc, HWND hwnd, int W) {
     SetTextColor(dc, RGB(214, 217, 222));
     RECT lr = { 44, 0, 260, CAP_H };
     DrawText(dc, L"MiauPlayer", -1, &lr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    if (!g_titleName.empty()) {
-        SelectObject(dc, g_fontBold);
-        SetTextColor(dc, RGB(245, 246, 248));
-        RECT tr = { 250, 0, W - CAP_BTN_W * 3 - 20, CAP_H };
-        DrawText(dc, g_titleName.c_str(), -1, &tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS | DT_NOPREFIX);
-    }
     Graphics g(dc);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     for (int i = 0; i < 3; i++) {
@@ -4301,21 +5507,21 @@ static void paintCaption(HDC dc, HWND hwnd, int W) {
 
 // marcas bajo cada slider (se dibujan en la ventana, en la franja que queda debajo del control)
 static void paintTicks(HDC dc, HWND hwnd) {
-    HWND sl[6] = { g_vol, g_gain, g_eq[0], g_eq[1], g_eq[2], g_spd };
+    HWND sl[5] = { g_vol, g_eq[0], g_eq[1], g_eq[2], g_spd };
     Graphics g(dc);
     g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
     for (HWND s : sl) {
         if (!s || !IsWindowVisible(s)) continue;
         if (s == g_vol) continue;   // las del volumen las dibuja el propio slider, encima de la barra
         // las marcas llevan el color de la perilla (los mismos de drawSliderInto): volumen blanca, ganancia rosada
-        Pen p(Col(s == g_vol ? RGB(250, 251, 252) : s == g_gain ? RGB(186, 130, 128) : RGB(122, 128, 138)), 1.f);
+        Pen p(Col(s == g_vol ? RGB(250, 251, 252) : s == g_gain ? (g_gainLocked ? RGB(104, 96, 98) : RGB(186, 130, 128)) : RGB(122, 128, 138)), 1.f);
         RECT wr;
         GetWindowRect(s, &wr);
         MapWindowPoints(nullptr, hwnd, (POINT*)&wr, 2);
         int mn = (int)SendMessage(s, TBM_GETRANGEMIN, 0, 0), mx = (int)SendMessage(s, TBM_GETRANGEMAX, 0, 0);
         int step = (int)(INT_PTR)GetProp(s, L"tick");
         if (step <= 0 || mx <= mn) continue;
-        const float tw = 11.f;   // ancho de la perilla
+        const float tw = 20.f;   // ancho de la perilla
         for (int v = mn; v <= mx; v += step) {
             float x = wr.left + tw / 2 + (float)(v - mn) / (mx - mn) * ((float)(wr.right - wr.left) - tw);
             g.DrawLine(&p, x, (float)wr.bottom + 1.f, x, (float)wr.bottom + 6.f);
@@ -4328,7 +5534,7 @@ static void paintTicks(HDC dc, HWND hwnd) {
 // Reproducir/pausa a la izquierda, tiempo y barra al centro, volumen y salir a la derecha.
 // Se ocultan (junto con el cursor) si el mouse no se mueve durante 3 segundos.
 
-struct FsL { RECT bar, play, elapsed, seek, total, vol, volSlider, volZone, exitB, cap; };
+struct FsL { RECT bar, play, elapsed, seek, total, vol, volSlider, volZone, exitB, cap, spd, spdPop, spdSlider; };
 static FsL fsLayout(int W, int H) {
     FsL l;
     const int cy = H - 46;
@@ -4339,7 +5545,12 @@ static FsL fsLayout(int W, int H) {
     l.exitB = { exL, cy - 24, exL + 48, cy + 24 };
     const int capL = exL - 6 - 48;                       // captura de fotograma, antes de "salir"
     l.cap = { capL, cy - 24, capL + 48, cy + 24 };
-    const int vL = capL - 6 - 48;
+    const int spL = capL - 6 - 48;                       // velocidad, entre el volumen y la captura
+    l.spd = { spL, cy - 24, spL + 48, cy + 24 };
+    const int spC = spL + 24;                            // el panel de velocidad se abre justo encima del icono
+    l.spdPop = { spC - 110, cy - 24 - 58, spC + 110, cy - 24 };
+    l.spdSlider = { (int)l.spdPop.left + 14, (int)l.spdPop.top + 28, (int)l.spdPop.right - 14, (int)l.spdPop.top + 54 };
+    const int vL = spL - 6 - 48;
     l.vol = { vL, cy - 24, vL + 48, cy + 24 };
     l.volSlider = { vL - 104, cy - 14, vL - 4, cy + 14 };
     l.volZone = { vL - 104, cy - 24, vL + 48, cy + 24 };
@@ -4398,6 +5609,11 @@ static void paintFsControls(HDC dc, int W, int H) {
         const float x = L.vol.left + ((L.vol.right - L.vol.left) - is) / 2, y = L.vol.top + ((L.vol.bottom - L.vol.top) - is) / 2;
         g.DrawLine(&mp, x + is * 0.14f, y + is * 0.86f, x + is * 0.90f, y + is * 0.10f);
     }
+    hoverBg(L.spd, 7);
+    {   // velocidad: el icono se pone dorado cuando no esta en 1x
+        const bool normal = fabsf(g_speed.load() - 1.f) < 0.0005f;
+        drawIcon(g, ICO_SPEED, L.spd.left + ((L.spd.right - L.spd.left) - is) / 2, L.spd.top + ((L.spd.bottom - L.spd.top) - is) / 2, is, normal ? RGB(255, 255, 255) : RGB(255, 206, 84));
+    }
     hoverBg(L.cap, 6);
     iconAt(L.cap, ICO_CAMERA);
     hoverBg(L.exitB, 4);
@@ -4447,6 +5663,30 @@ static void paintFsControls(HDC dc, int W, int H) {
         SolidBrush th2(Gdiplus::Color(255, 255, 255, 255));
         g.FillEllipse(&th2, x0 + (x1 - x0) * v - 6.f, ty - 6.f, 12.f, 12.f);
     }
+    // velocidad: el deslizador aparece al pasar el mouse sobre el icono (escala logaritmica 0.33x .. 3x, iman en 1x)
+    if (g_fsSpdHover || g_fsDrag == 3) {
+        const RECT& pr = L.spdPop;
+        GraphicsPath pp;
+        rrPath(pp, (float)pr.left, (float)pr.top, (float)(pr.right - pr.left), (float)(pr.bottom - pr.top), 12.f);
+        SolidBrush pb(Gdiplus::Color(214, 22, 24, 28));
+        g.FillPath(&pb, &pp);
+        const float ty = (L.spdSlider.top + L.spdSlider.bottom) / 2.f + 4.f;
+        const float x0 = (float)L.spdSlider.left + 6, x1 = (float)L.spdSlider.right - 6;
+        const float f = std::min(1.f, std::max(0.f, (logf(g_speed.load()) / logf(3.f) * 100.f + 100.f) / 200.f));
+        GraphicsPath tp;
+        rrPath(tp, x0, ty - 2.f, x1 - x0, 4.f, 2.f);
+        SolidBrush tb(Gdiplus::Color(105, 255, 255, 255));
+        g.FillPath(&tb, &tp);
+        const float xm = (x0 + x1) / 2.f;   // marca del 1x
+        Pen mk(Gdiplus::Color(150, 255, 255, 255), 1.5f);
+        g.DrawLine(&mk, xm, ty - 6.f, xm, ty + 6.f);
+        GraphicsPath fp;
+        rrPath(fp, x0, ty - 2.f, std::max(4.f, (x1 - x0) * f), 4.f, 2.f);
+        SolidBrush fb(Gdiplus::Color(255, 255, 206, 84));
+        g.FillPath(&fb, &fp);
+        SolidBrush th2(Gdiplus::Color(255, 255, 255, 255));
+        g.FillEllipse(&th2, x0 + (x1 - x0) * f - 6.f, ty - 6.f, 12.f, 12.f);
+    }
     g.Flush();
 
     // tiempos (con una sombra de 1 px para leerse sobre imagenes claras)
@@ -4461,10 +5701,26 @@ static void paintFsControls(HDC dc, int W, int H) {
         DrawText(dc, t.c_str(), -1, &r, fmt | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
     };
     txt(L.elapsed, fmtTime(pos), DT_LEFT, RGB(255, 255, 255));
+    if (g_fsSpdHover || g_fsDrag == 3) {
+        wchar_t sb[64];
+        const float sp = g_speed.load();
+        if (fabsf(sp - 1.f) < 0.0005f) swprintf(sb, 64, TX(L"Velocidad: 1.00x  (normal)"));
+        else swprintf(sb, 64, TX(L"Velocidad: %.2fx"), sp);
+        RECT lr = { L.spdPop.left + 8, L.spdPop.top + 4, L.spdPop.right - 8, L.spdPop.top + 28 };
+        txt(lr, sb, DT_CENTER, RGB(255, 255, 255));
+    }
     if (!g_fsVolHover && g_fsDrag != 2) {
         if (live) txt(L.total, TX(L"\u25CF EN VIVO"), DT_RIGHT, RGB(255, 110, 104));
         else txt(L.total, dur > 0 ? fmtTime(dur) : L"--:--", DT_RIGHT, RGB(255, 255, 255));
     }
+}
+
+// velocidad desde la posicion del mouse sobre el deslizador (mismo control oculto y misma escala que el panel normal)
+static void fsSetSpeedAt(const FsL& L, int x) {
+    const float a = (float)L.spdSlider.left + 6, b = (float)L.spdSlider.right - 6;
+    const float f = std::min(1.f, std::max(0.f, ((float)x - a) / (b - a)));
+    SendMessage(g_spd, TBM_SETPOS, TRUE, (LPARAM)lroundf(-100.f + 200.f * f));
+    speedFromSlider();
 }
 
 static void fsMouseMove(HWND h, POINT p) {
@@ -4474,22 +5730,27 @@ static void fsMouseMove(HWND h, POINT p) {
     if (p.x != g_fsLastPos.x || p.y != g_fsLastPos.y) { g_fsLastPos = p; fsShow(); }
     const bool volz = g_fsVisible && PtInRect(&L.volZone, p);
     const bool volHover = volz || g_fsDrag == 2;
+    const bool spdHover = g_fsVisible && (PtInRect(&L.spd, p) || (g_fsSpdHover && PtInRect(&L.spdPop, p)) || g_fsDrag == 3);
     int hot = 0;
     if (g_fsVisible) {
         if (PtInRect(&L.play, p)) hot = 1;
         else if (PtInRect(&L.seek, p)) hot = 2;
         else if (PtInRect(&L.vol, p)) hot = 3;
+        else if (PtInRect(&L.spd, p)) hot = 7;
         else if (PtInRect(&L.cap, p)) hot = 6;
         else if (PtInRect(&L.exitB, p)) hot = 4;
         else if (volHover && PtInRect(&L.volSlider, p)) hot = 5;
     }
-    if (hot != g_fsHot || volHover != g_fsVolHover) { g_fsHot = hot; g_fsVolHover = volHover; fsInvalidateBar(); }
+    if (hot != g_fsHot || volHover != g_fsVolHover || spdHover != g_fsSpdHover) { g_fsHot = hot; g_fsVolHover = volHover; g_fsSpdHover = spdHover; fsInvalidateBar(); }
     if (g_fsDrag == 1) {
         g_dragFrac = std::min(1.0, std::max(0.0, (double)(p.x - L.seek.left) / std::max(1, (int)(L.seek.right - L.seek.left))));
         fsInvalidateBar();
     } else if (g_fsDrag == 2) {
         const float a = (float)L.volSlider.left + 6, b = (float)L.volSlider.right - 6;
         setVolume((p.x - a) / (b - a));
+        fsInvalidateBar();
+    } else if (g_fsDrag == 3) {
+        fsSetSpeedAt(L, p.x);
         fsInvalidateBar();
     }
     TRACKMOUSEEVENT te = { sizeof(te), TME_LEAVE, h, 0 };
@@ -4505,6 +5766,14 @@ static bool fsMouseDown(HWND h, POINT p) {
     fsShow();
     if (PtInRect(&L.play, p)) { togglePause(); fsInvalidateBar(); return true; }
     if (PtInRect(&L.cap, p)) { captureFrame(); return true; }
+    if (PtInRect(&L.spd, p)) { resetSpeed(); fsInvalidateBar(); return true; }   // clic en el icono: vuelve a 1x
+    if (g_fsSpdHover && PtInRect(&L.spdSlider, p)) {
+        g_fsDrag = 3;
+        SetCapture(h);
+        fsSetSpeedAt(L, p.x);
+        fsInvalidateBar();
+        return true;
+    }
     if (PtInRect(&L.exitB, p)) { toggleFullscreen(); return true; }
     if (PtInRect(&L.vol, p)) { g_muted = !g_muted.load(); updateLabels(); fsInvalidateBar(); return true; }
     if ((g_fsVolHover) && PtInRect(&L.volSlider, p)) {
@@ -4530,7 +5799,7 @@ static void fsMouseUp() {
         g_fsDrag = 0;
         ReleaseCapture();
         seekTo(g_dragFrac * fsDuration());
-    } else if (g_fsDrag == 2) {
+    } else if (g_fsDrag == 2 || g_fsDrag == 3) {
         g_fsDrag = 0;
         ReleaseCapture();
     }
@@ -4545,7 +5814,7 @@ static void fsTick() {
     if (want != g_fsVisible) {
         g_fsVisible = want;
         g_fsHot = 0;
-        g_fsVolHover = false;
+        g_fsVolHover = false; g_fsSpdHover = false;
         InvalidateRect(g_hwnd, nullptr, FALSE);
         if (!want) {
             POINT cp;
@@ -4616,6 +5885,20 @@ static void paintAll(HDC dc, HWND hwnd, int W, int H) {
     paintVideo(dc);
     if (expandBtnVisible()) paintExpandBtn(dc);
     paintWave(dc);
+    if (g_cover && g_coverRect.right > g_coverRect.left) {   // portada del tema
+        Graphics g(dc);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
+        const float cx = (float)g_coverRect.left, cy = (float)g_coverRect.top, cs = (float)(g_coverRect.right - g_coverRect.left);
+        GraphicsPath cp;
+        rrPath(cp, cx, cy, cs, cs, 8.f);
+        g.SetClip(&cp);
+        g.DrawImage(g_cover, Gdiplus::RectF(cx, cy, cs, cs));
+        g.ResetClip();
+        Pen bp(Col(RGB(86, 92, 102)), 1.f);
+        g.DrawPath(&bp, &cp);
+        g.Flush();
+    }
     if (g_spdRect.right > g_spdRect.left) {
         const RECT& pr = g_spdRect;
         float x = pr.left + 0.5f, y = pr.top + 0.5f, w = (float)(pr.right - pr.left) - 1.f, h = (float)(pr.bottom - pr.top) - 1.f;
@@ -4665,36 +5948,78 @@ static void paintAll(HDC dc, HWND hwnd, int W, int H) {
             }
             const float hh = 36.f;
             Gdiplus::LinearGradientBrush gb(PointF(x, y), PointF(x + w, y), hdrColAt(0.f), hdrColAt(1.f));
-            if (g_plCollapsed) {   // oculta: la barra se redondea por completo
+            if (g_plCollapsed) {   // oculta: la barra se redondea por completo, oscura y con un borde inferior degradado
                 GraphicsPath cp;
                 rrPath(cp, x, y, w, hh - 1.f, 16.f);
-                g.FillPath(&gb, &cp);
+                SolidBrush db(Col(RGB(14, 14, 29)));
+                g.FillPath(&db, &cp);
+                {   // contorno completo con degradado: violeta -> azul -> cian
+                    Gdiplus::LinearGradientBrush lb(PointF(x, y), PointF(x + w, y), Gdiplus::Color(255, 178, 75, 246), Gdiplus::Color(255, 36, 211, 247));
+                    const Gdiplus::Color cs[3] = { Gdiplus::Color(255, 170, 70, 246), Gdiplus::Color(255, 90, 130, 247), Gdiplus::Color(255, 36, 211, 247) };
+                    const Gdiplus::REAL ps2[3] = { 0.f, 0.5f, 1.f };
+                    lb.SetInterpolationColors(cs, ps2, 3);
+                    Pen gp(&lb, 2.4f);
+                    g.DrawPath(&gp, &cp);
+                }
+                Pen dvp(Col(RGB(72, 76, 104)), 1.f);   // separador antes del icono final
+                const float dx = (float)(pr.right - 10 - 28 - 6);
+                g.DrawLine(&dvp, dx, y + 9.f, dx, y + hh - 11.f);
             } else {
-                SolidBrush pb(Col(C_PANEL));
+                SolidBrush pb(Col(plBg()));
                 g.FillPath(&pb, &p);
                 // cabecera: esquinas redondeadas solo arriba, unida a las listas
+                const float x0 = (float)pr.left, w0 = (float)(pr.right - pr.left), y0 = (float)pr.top;   // al pixel: alineada con las listas de abajo
+                Gdiplus::LinearGradientBrush gb2(PointF(x0, y0), PointF(x0 + w0, y0), hdrColAt(0.f), hdrColAt(1.f));
+                gb2.SetWrapMode(Gdiplus::WrapModeTileFlipX);
                 GraphicsPath hp;
-                hp.AddArc(x, y, 24.f, 24.f, 180, 90);
-                hp.AddArc(x + w - 24.f, y, 24.f, 24.f, 270, 90);
-                hp.AddLine(x + w, y + hh, x, y + hh);
+                hp.AddArc(x0, y0, 24.f, 24.f, 180, 90);
+                hp.AddArc(x0 + w0 - 24.f, y0, 24.f, 24.f, 270, 90);
+                hp.AddLine(x0 + w0, y0 + hh, x0, y0 + hh);
                 hp.CloseFigure();
-                g.FillPath(&gb, &hp);
-                Pen sep(Col(RGB(205, 209, 215)), 1.f);
-                g.DrawLine(&sep, x, y + hh, x + w, y + hh);
+                Gdiplus::Brush* hbr = &gb2;   // en modo oscuro hdrColAt ya da el degradado oscuro (azul petroleo -> morado)
+                g.SetSmoothingMode(Gdiplus::SmoothingModeNone);
+                g.FillRectangle(hbr, x0, y0 + 12.f, w0, hh - 12.f);   // parte recta de la cabecera, exacta
+                g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+                g.FillPath(hbr, &hp);
+                Pen sep(Col(plDiv()), 1.f);
+                if (!g_plDark) g.DrawLine(&sep, x0, y0 + hh, x0 + w0, y0 + hh);
+                if (g_plDark) {   // contorno degradado violeta -> azul -> cian alrededor de todo el panel
+                    Gdiplus::LinearGradientBrush lb(PointF(x, y), PointF(x + w, y), Gdiplus::Color(255, 70, 83, 130), Gdiplus::Color(255, 100, 72, 111));
+                    const Gdiplus::Color cs[6] = { Gdiplus::Color(255, 72, 86, 134), Gdiplus::Color(255, 90, 108, 152), Gdiplus::Color(255, 118, 130, 176), Gdiplus::Color(255, 140, 116, 172), Gdiplus::Color(255, 126, 100, 144), Gdiplus::Color(255, 102, 74, 112) };
+                    const Gdiplus::REAL ps2[6] = { 0.f, 0.2f, 0.5f, 0.68f, 0.88f, 1.f };
+                    lb.SetInterpolationColors(cs, ps2, 6);
+                    Pen gp(&lb, 1.6f);
+                    g.DrawPath(&gp, &p);
+                }
             }
             g.Flush();
         }
         RECT hr = { pr.left + 18, pr.top, (g_plMid > 0 ? g_plMid - 106 : pr.right - 10), pr.top + 36 };
         SetBkMode(dc, TRANSPARENT);
         SelectObject(dc, g_fontBold);
-        SetTextColor(dc, RGB(43, 47, 54));
+        SetTextColor(dc, (g_plCollapsed || g_plDark) ? RGB(226, 230, 240) : RGB(43, 47, 54));
         DrawText(dc, L"Playlist", -1, &hr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        if (g_plMid > 0) {
+        if (g_plMid > 0 && g_plCollapsed) {   // lista oculta: autor y titulo desplazandose hacia la izquierda hasta justo antes del icono del final
+            const RECT cl = { g_plColRight + 12, pr.top, pr.right - 10 - 28 - 14, pr.top + 36 };
+            SetTextColor(dc, RGB(232, 234, 244));
+            g_marqAreaW = (int)(cl.right - cl.left);
+            if (!g_metaText.empty()) {
+                SelectObject(dc, g_font);
+                SIZE sz = { 0, 0 };
+                GetTextExtentPoint32(dc, g_metaText.c_str(), (int)g_metaText.size(), &sz);
+                g_marqTextW = sz.cx;
+                const int sv = SaveDC(dc);
+                IntersectClipRect(dc, cl.left, cl.top, cl.right, cl.bottom);
+                RECT tr = { cl.left + 10 - (int)g_marqPos, cl.top, cl.left + 10 - (int)g_marqPos + sz.cx + 8, cl.bottom };
+                DrawText(dc, g_metaText.c_str(), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
+                RestoreDC(dc, sv);
+            }
+        } else if (g_plMid > 0) {
             RECT rr2 = { g_plMid + 16, pr.top, pr.right - 10, pr.top + 36 };
             DrawText(dc, TX(L"Listas Guardadas"), -1, &rr2, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
             if (!g_plCollapsed) {   // division entre columnas: solo en el area de las listas, no en la barra
                 RECT dv = { g_plMid - 1, pr.top + 37, g_plMid + 1, pr.bottom - 1 };
-                fillRect(dc, dv, RGB(205, 209, 215));
+                fillRect(dc, dv, plDiv());
             }
         }
     }
@@ -4980,6 +6305,8 @@ static void onTimer() {
     std::wstring t = g_live ? fmtTime(pos) + TX(L"   \u25CF EN VIVO") : fmtTime(pos) + L" / " + (dur > 0 ? fmtTime(dur) : L"--:--");
     const wchar_t* st = g_state == ST_PLAYING ? TX(L"  [Reproduciendo]") : g_state == ST_PAUSED ? TX(L"  [Pausa]") : TX(L"  [Detenido]");
     t += st;
+    if (g_mgStatusUntil && (int)(GetTickCount() - g_mgStatusUntil) > 0) { g_mgStatus.clear(); g_mgStatusUntil = 0; }
+    if (!g_mgStatus.empty()) t += L"   " + g_mgStatus;
     if (!g_status.empty()) t += L"   " + g_status;
     wchar_t cur[512];
     GetWindowText(g_time, cur, 512);
@@ -4994,7 +6321,7 @@ static void onTimer() {
     if (!g_peakOn.load()) b[0] = 0;
     else if (g_peakHold > 0.0001f) {
         float db = 20.f * log10f(g_peakHold);
-        if (g_peakHold > 1.0f) swprintf(b, 160, g_limiter.load() ? TX(L"Pico: %+.1f dBFS  - SATURA (el limitador suaviza)") : TX(L"Pico: %+.1f dBFS  - SATURA"), db);
+        if (g_peakHold > 1.0f) swprintf(b, 160, TX(L"Pico: %+.1f dBFS  \u00a1satura!"), db);
         else swprintf(b, 160, TX(L"Pico: %+.1f dBFS"), db);
     } else swprintf(b, 160, TX(L"Pico: -inf dBFS"));
     wchar_t old[160];
@@ -5002,6 +6329,27 @@ static void onTimer() {
     if (wcscmp(b, old) != 0) SetWindowText(g_peakTxt, b);
 
     InvalidateRect(g_hwnd, &g_waveRect, FALSE);
+    gainPopPoll();
+    if (g_silOn.load() && g_state == ST_PLAYING && !g_live && !g_hasVideo.load()) {   // MiauSilence: silencio final
+        if (g_tailGen != g_waveGen.load() && g_waveDone.load()) {
+            g_tailGen = g_waveGen.load();
+            g_tailSkipAt = 0;
+            Lock l(&g_waveCS);
+            const size_t n = g_peaks.size();
+            size_t last = n;   // indice posterior al ultimo bloque con sonido
+            const float thr = SIL_THR;
+            while (last > 0 && g_peaks[last - 1] < thr) last--;
+            const double tailStart = (double)last * SEC_PER_PEAK, total = (double)n * SEC_PER_PEAK;
+            if (n > 0 && last > 0 && total - tailStart >= 3.0) { g_tailSkipAt = tailStart; g_silFadeOutAt = tailStart; }   // silencio final de 3 s o mas: se elimina entero
+        }
+        if (g_tailSkipAt > 0 && g_posSec.load() >= g_tailSkipAt) { g_tailSkipAt = 0; nextTrack(1, true); }
+    }
+    if (g_plCollapsed && g_panelRect.right > g_panelRect.left && !g_metaText.empty() && g_state == ST_PLAYING) {   // rotulo desplazable
+        g_marqPos += 2.f;
+        if (g_marqTextW > 0 && g_marqPos > (float)g_marqTextW + 12.f) g_marqPos = -(float)g_marqAreaW;   // vuelve a entrar por la derecha
+        RECT hb = { g_panelRect.left, g_panelRect.top, g_panelRect.right, g_panelRect.top + 36 };
+        InvalidateRect(g_hwnd, &hb, FALSE);
+    }
 
     if (g_fullscreen) fsTick();
 
@@ -5012,7 +6360,7 @@ static void onTimer() {
 }
 
 // ------------------------------------------------------------ ventana "Acerca de"
-#define APP_VERSION L"1.7.27"
+#define APP_VERSION L"2.0"
 static const wchar_t* kAboutClass = L"MiauAbout";
 static const wchar_t* kSiteUrl = L"https://ia21.cc";
 static const wchar_t* kKofiUrl = L"https://ko-fi.com/miauapps";
@@ -5371,6 +6719,181 @@ static std::wstring fmtFileSize(long long b) {
     return std::wstring(nb) + L"  (" + grp + L" bytes)";
 }
 
+// ---- ventana de informacion de la pista: datos tecnicos + sonoridad (LUFS) medida a peticion
+static const wchar_t* kInfoClass = L"MiauTrackInfo";
+static std::atomic<int> g_infoGen(0);   // si cambia, la medicion en curso se cancela
+static MgMap g_infoCache;               // mediciones hechas desde esta ventana (solo memoria; clave mgKey)
+enum { WM_INFO_RES = WM_APP + 100, IDC_INF_MEASURE = 301 };
+struct InfoRes { int gen; bool ok; MgEntry e; };
+struct InfoJob { HWND win; int gen; std::wstring path; };
+struct InfoCtx {
+    HWND vLufs = nullptr, vPeak = nullptr, vGain = nullptr, btn = nullptr;
+    std::wstring path;
+    bool measuring = false, done = false, failed = false;
+};
+static InfoCtx g_ic;
+static DWORD WINAPI infoThread(LPVOID a) {
+    InfoJob* j = (InfoJob*)a;
+    InfoRes* r = new InfoRes();
+    r->gen = j->gen; r->ok = false;
+    double L = 0, P = 0;
+    if (mgFileInfo(expandPortablePath(j->path), r->e.size, r->e.mtime) && mgMeasure(j->path, g_infoGen, j->gen, L, P)) { r->ok = true; r->e.lufs = L; r->e.peak = P; }
+    if (!PostMessage(j->win, WM_INFO_RES, 0, (LPARAM)r)) delete r;   // la ventana ya se cerro
+    delete j;
+    return 0;
+}
+static const MgEntry* infoFind(const std::wstring& path) {
+    const MgEntry* e = mgFind(path);
+    return e ? e : mgFindIn(g_infoCache, path);
+}
+static void infoRefresh() {
+    const MgEntry* e = infoFind(g_ic.path);
+    wchar_t nb[96];
+    if (g_ic.measuring) {
+        SetWindowText(g_ic.vLufs, TX(L"midiendo…"));
+        SetWindowText(g_ic.vPeak, L"—");
+        if (g_ic.vGain) SetWindowText(g_ic.vGain, L"—");
+        SetWindowText(g_ic.btn, TX(L"Cancelar"));
+        return;
+    }
+    if (e) {
+        swprintf(nb, 96, L"%.1f LUFS", e->lufs);
+        SetWindowText(g_ic.vLufs, nb);
+        swprintf(nb, 96, L"%+.1f dBFS", e->peak);
+        SetWindowText(g_ic.vPeak, nb);
+        if (g_ic.vGain) { swprintf(nb, 96, L"%+.1f dB", mgGainFor(*e)); SetWindowText(g_ic.vGain, nb); }
+    } else {
+        SetWindowText(g_ic.vLufs, g_ic.failed ? TX(L"sin sonido o no medible") : L"—");
+        SetWindowText(g_ic.vPeak, L"—");
+        if (g_ic.vGain) SetWindowText(g_ic.vGain, L"—");
+    }
+    SetWindowText(g_ic.btn, e ? TX(L"Volver a medir") : TX(L"Medir"));
+}
+static void infoOnResult(InfoRes* r) {
+    if (r->gen == g_infoGen.load() && g_ic.measuring) {
+        g_ic.measuring = false;
+        g_ic.failed = !r->ok;
+        if (r->ok) {
+            const std::wstring k = mgKey(g_ic.path);
+            g_infoCache[k] = r->e;
+            bool inList = false;
+            for (auto& q : g_playlist) if (mgKey(q) == k) { inList = true; break; }
+            if (inList && (g_mgOn.load() || g_mgFileHas)) {
+                g_mg[k] = r->e;   // la lista con MiauGain la aprovecha (no se cambia el volumen que suena ahora)
+                if (g_mgFileHas && g_mgFileOn && !g_loadedPl.empty()) writePlaylistFile(g_loadedPl);
+            }
+        }
+        infoRefresh();
+    }
+    delete r;
+}
+static LRESULT CALLBACK InfoProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_COMMAND:
+        if (LOWORD(w) == IDC_INF_MEASURE) {
+            if (g_ic.measuring) { ++g_infoGen; g_ic.measuring = false; g_ic.failed = false; infoRefresh(); }
+            else {
+                g_ic.measuring = true; g_ic.failed = false;
+                InfoJob* j = new InfoJob{ h, ++g_infoGen, g_ic.path };
+                HANDLE t = CreateThread(nullptr, 0, infoThread, j, 0, nullptr);
+                if (t) { SetThreadPriority(t, THREAD_PRIORITY_LOWEST); CloseHandle(t); }
+                else { delete j; g_ic.measuring = false; }
+                infoRefresh();
+            }
+            SetFocus(GetDlgItem(h, IDOK));
+            return 0;
+        }
+        if (LOWORD(w) == IDOK || LOWORD(w) == IDCANCEL) { g_ic.done = true; return 0; }
+        break;
+    case WM_INFO_RES: infoOnResult((InfoRes*)l); return 0;
+    case WM_CLOSE: g_ic.done = true; return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void showInfoDialog(const wchar_t* title, const std::wstring& text, const std::wstring& path) {
+    static bool registered = false;
+    HINSTANCE hi = GetModuleHandle(nullptr);
+    if (!registered) {
+        WNDCLASSEX wc = { sizeof(wc) };
+        wc.lpfnWndProc = InfoProc;
+        wc.hInstance = hi;
+        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        wc.hbrBackground = GetSysColorBrush(COLOR_BTNFACE);
+        wc.lpszClassName = kInfoClass;
+        wc.hIcon = g_iconSmall;
+        RegisterClassEx(&wc);
+        registered = true;
+    }
+    g_ic = InfoCtx();
+    g_ic.path = path;
+    const int CW = 480, M = 20, LBLW = 150, BTNW = 120, ROWH = 26;
+    // alto del texto con la fuente de la aplicacion
+    int textH = 0;
+    {
+        HDC dc = GetDC(nullptr);
+        HGDIOBJ old = SelectObject(dc, g_font);
+        RECT tr = { 0, 0, CW - 2 * M, 0 };
+        DrawText(dc, text.c_str(), -1, &tr, DT_LEFT | DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX);
+        textH = tr.bottom - tr.top + 4;
+        SelectObject(dc, old);
+        ReleaseDC(nullptr, dc);
+    }
+    const bool withGain = g_mgOn.load();
+    const int rows = withGain ? 3 : 2;
+    const int sepY = M + textH + 10;
+    const int rowsY = sepY + 14;
+    const int closeY = rowsY + rows * ROWH + 14;
+    const int CH = closeY + 28 + M;
+    const DWORD st = WS_POPUP | WS_CAPTION | WS_SYSMENU;
+    RECT r = { 0, 0, CW, CH };
+    AdjustWindowRectEx(&r, st, FALSE, WS_EX_DLGMODALFRAME);
+    const int w = r.right - r.left, hgt = r.bottom - r.top;
+    HWND owner = g_hwnd;
+    RECT pr, wa;
+    GetWindowRect(owner, &pr);
+    SystemParametersInfo(SPI_GETWORKAREA, 0, &wa, 0);
+    int x = pr.left + ((pr.right - pr.left) - w) / 2, y = pr.top + ((pr.bottom - pr.top) - hgt) / 2;
+    x = std::max((int)wa.left, std::min(x, (int)wa.right - w));
+    y = std::max((int)wa.top, std::min(y, (int)wa.bottom - hgt));
+    EnableWindow(owner, FALSE);
+    HWND d = CreateWindowEx(WS_EX_DLGMODALFRAME, kInfoClass, title, st, x, y, w, hgt, owner, nullptr, hi, nullptr);
+    if (d) {
+        BOOL dark = TRUE;
+        DwmSetWindowAttribute(d, 20, &dark, sizeof(dark));
+        auto mk = [&](const wchar_t* cls, const wchar_t* t, DWORD sty, int cx, int cy, int cw, int ch, int id, HFONT f) {
+            HWND c = CreateWindowEx(0, cls, t, WS_CHILD | WS_VISIBLE | sty, cx, cy, cw, ch, d, (HMENU)(INT_PTR)id, hi, nullptr);
+            SendMessage(c, WM_SETFONT, (WPARAM)f, TRUE);
+            return c;
+        };
+        mk(L"STATIC", text.c_str(), SS_LEFT | SS_NOPREFIX, M, M, CW - 2 * M, textH, -1, g_font);
+        mk(L"STATIC", L"", SS_ETCHEDHORZ, M, sepY, CW - 2 * M, 2, -1, g_font);
+        const int vx = M + LBLW, vw = CW - M - BTNW - 10 - vx;
+        mk(L"STATIC", TX(L"Sonoridad (LUFS):"), SS_LEFT | SS_NOPREFIX, M, rowsY + 4, LBLW, 20, -1, g_fontBold);
+        g_ic.vLufs = mk(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, vx, rowsY + 4, vw, 20, -1, g_font);
+        g_ic.btn = mk(L"BUTTON", L"", BS_PUSHBUTTON | WS_TABSTOP, CW - M - BTNW, rowsY, BTNW, 26, IDC_INF_MEASURE, g_font);
+        mk(L"STATIC", TX(L"Pico real (dBFS):"), SS_LEFT | SS_NOPREFIX, M, rowsY + ROWH + 4, LBLW, 20, -1, g_fontBold);
+        g_ic.vPeak = mk(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, vx, rowsY + ROWH + 4, vw, 20, -1, g_font);
+        if (withGain) {
+            mk(L"STATIC", TX(L"Ganancia de MiauGain:"), SS_LEFT | SS_NOPREFIX, M, rowsY + 2 * ROWH + 4, LBLW, 20, -1, g_fontBold);
+            g_ic.vGain = mk(L"STATIC", L"", SS_LEFT | SS_NOPREFIX, vx, rowsY + 2 * ROWH + 4, vw, 20, -1, g_font);
+        }
+        mk(L"BUTTON", TX(L"Cerrar"), BS_DEFPUSHBUTTON | WS_TABSTOP, CW - M - 100, closeY, 100, 28, IDOK, g_font);
+        infoRefresh();
+        ShowWindow(d, SW_SHOW);
+        UpdateWindow(d);
+        SetFocus(GetDlgItem(d, IDOK));
+        MSG msg;
+        while (!g_ic.done && GetMessage(&msg, nullptr, 0, 0) > 0) {
+            if (!IsDialogMessage(d, &msg)) { TranslateMessage(&msg); DispatchMessage(&msg); }
+        }
+    }
+    ++g_infoGen;   // si seguia midiendo, se cancela
+    EnableWindow(owner, TRUE);
+    if (d) DestroyWindow(d);
+    SetForegroundWindow(owner);
+    g_ic = InfoCtx();
+}
+
 static void showTrackInfo(int idx) {
     if (idx < 0 || idx >= (int)g_playlist.size() || isUrl(g_playlist[idx])) return;
     const std::wstring path = g_playlist[idx];
@@ -5454,7 +6977,7 @@ static void showTrackInfo(int idx) {
                               TX(L"Frecuencia") + L": " + hz + L"\n" +
                               TX(L"Profundidad de bits") + L": " + depth + L"\n" +
                               L"ReplayGain: " + rgText;
-    MessageBoxW(g_hwnd, text.c_str(), title, MB_OK);   // sin icono: asi Windows no reproduce sonido de alerta
+    showInfoDialog(title, text, path);   // ventana propia (sin sonido de alerta) con la fila de sonoridad
 }
 
 static LRESULT CALLBACK ListProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWORD_PTR) {
@@ -5505,7 +7028,7 @@ static LRESULT CALLBACK ListProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, D
     if (m == WM_ERASEBKGND) {   // zona vacia bajo el ultimo elemento
         RECT rc;
         GetClientRect(h, &rc);
-        fillRect((HDC)w, rc, C_PANEL);
+        fillRect((HDC)w, rc, plBg());
         return 1;
     }
     return DefSubclassProc(h, m, w, l);
@@ -5515,7 +7038,7 @@ static LRESULT CALLBACK PlProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWO
     if (m == WM_ERASEBKGND) {
         RECT rc;
         GetClientRect(h, &rc);
-        fillRect((HDC)w, rc, C_PANEL);
+        fillRect((HDC)w, rc, plBg());
         return 1;
     }
     {   // arrastrar para reordenar las listas guardadas; el clic sin arrastrar sigue cargando la lista
@@ -5527,7 +7050,7 @@ static LRESULT CALLBACK PlProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWO
         const DWORD it = (DWORD)SendMessage(h, LB_ITEMFROMPOINT, 0, l);
         const int idx = LOWORD(it);
         if (HIWORD(it) == 0 && idx >= 0 && idx < (int)g_savedNames.size()) {
-            loadPlaylist(g_savedNames[idx]);   // clic => cargar en la columna izquierda y reproducir la primera
+            if (confirmReplaceTemp(g_savedNames[idx])) loadPlaylist(g_savedNames[idx]);   // clic => cargar en la columna izquierda y reproducir la primera
         }
         return r;
     }
@@ -5544,7 +7067,7 @@ static LRESULT CALLBACK PlProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWO
     }
     if (m == WM_KEYDOWN) {
         const int idx = (int)SendMessage(h, LB_GETCURSEL, 0, 0);
-        if (w == VK_RETURN && idx >= 0 && idx < (int)g_savedNames.size()) { loadPlaylist(g_savedNames[idx]); return 0; }
+        if (w == VK_RETURN && idx >= 0 && idx < (int)g_savedNames.size()) { if (confirmReplaceTemp(g_savedNames[idx])) loadPlaylist(g_savedNames[idx]); return 0; }
         if (w == VK_DELETE && idx >= 0 && idx < (int)g_savedNames.size()) { deletePlaylist(g_savedNames[idx]); return 0; }
         if (handleKey(w, true)) return 0;
     }
@@ -5558,7 +7081,7 @@ static LRESULT CALLBACK PlProc(HWND h, UINT m, WPARAM w, LPARAM l, UINT_PTR, DWO
             rc.left += 16; rc.right -= 16; rc.top += 22;
             SelectObject(dc, g_font);
             SetBkMode(dc, TRANSPARENT);
-            SetTextColor(dc, RGB(120, 126, 136));
+            SetTextColor(dc, g_plDark ? RGB(150, 156, 178) : RGB(120, 126, 136));
             DrawText(dc, TX(L"A\u00fan no hay playlists guardadas.\nPulsa el bot\u00f3n de guardar para crear una con la lista actual."),
                      -1, &rc, DT_CENTER | DT_WORDBREAK | DT_NOPREFIX);
             ReleaseDC(h, dc);
@@ -5594,11 +7117,31 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         mkBtn(h, L">|", ID_NEXT, x, 52);
         g_time = mkStatic(h, ID_TIME);
         g_volTxt = mkStatic(h, ID_VOLTXT);
-        g_vol = mkSlider(h, ID_VOL, 0, 100, 100, 10);
-        g_mute = mkBtn(h, TX(L"Silencio"), ID_MUTE, 0, 98);
-        g_gainTxt = mkStatic(h, ID_GAINTXT);
-        g_gain = mkSlider(h, ID_GAIN, -24, 20, 0, 4);        // medios dB: -12..+10 dB
-        mkBtn(h, L"0 dB", ID_RESET, 0, 98);
+        SetWindowText(g_volTxt, TX(L"Volumen:"));
+        g_vol = mkSlider(h, ID_VOL, 0, 100, 100, 0);   // sin marcas
+        g_mute = mkBtn(h, TX(L"Silencio"), ID_MUTE, 0, 28);
+        g_volVal = CreateWindow(L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_RIGHT, 0, 0, 40, 20, h, (HMENU)(INT_PTR)ID_VOLVAL, nullptr, nullptr);
+        g_gainTxt = CreateWindow(L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT, 0, 0, 58, 20, h, (HMENU)(INT_PTR)ID_GAINTXT, nullptr, nullptr);
+        g_gainPill = mkBtn(h, TX(L"Ganancia"), ID_GAINPILL, 0, 84);
+        {   // barra flotante de la ganancia: aparece al pulsar el boton y se cierra al hacer clic fuera
+            WNDCLASS wc = {};
+            wc.lpfnWndProc = GainPopProc;
+            wc.hInstance = GetModuleHandle(nullptr);
+            wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+            wc.lpszClassName = L"MiauGainPop";
+            RegisterClass(&wc);
+            WNDCLASS wt = {};
+            wt.lpfnWndProc = ValTipProc;
+            wt.hInstance = GetModuleHandle(nullptr);
+            wt.lpszClassName = L"MiauValTip";
+            RegisterClass(&wt);
+            g_valTip = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, L"MiauValTip", L"", WS_POPUP, 0, 0, 62, 24, h, nullptr, GetModuleHandle(nullptr), nullptr);
+            g_gainPop = CreateWindowEx(WS_EX_TOOLWINDOW, L"MiauGainPop", L"", WS_POPUP, 0, 0, 250, 42, h, nullptr, GetModuleHandle(nullptr), nullptr);
+            g_gain = mkSlider(g_gainPop, ID_GAIN, -20, 20, 0, 4);   // medios dB: -10..+10 dB (el 0 queda en el centro)
+            MoveWindow(g_gain, 12, 8, 166, 26, TRUE);
+            HWND rb = mkBtn(g_gainPop, L"+0 dB", ID_RESET, 0, 54);
+            MoveWindow(rb, 186, 8, 54, 26, TRUE);
+        }
         g_limit = mkBtn(h, TX(L"Limitador suave"), ID_LIMIT, 0, 190);
         g_peakChk = mkBtn(h, TX(L"Pico"), ID_PEAKON, 0, 76);
         mkBtn(h, TX(L"Lista"), ID_LISTBTN, 0, 52);
@@ -5613,7 +7156,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         g_plExp = mkBtn(h, TX(L"Exportar"), ID_PLEXP, 0, 28);
         g_plSave = mkBtn(h, TX(L"Guardar playlist"), ID_PLSAVE, 0, 28);
         g_plMore = mkBtn(h, TX(L"M\u00e1s opciones"), ID_PLMORE, 0, 28);
-        g_plCol = mkBtn(h, TX(L"Ocultar o mostrar las listas"), ID_PLCOL, 0, 28);
+        g_plCol = mkBtn(h, TX(L"Modo oscuro de las listas"), ID_PLCOL, 0, 28);
+        g_plEnd = mkBtn(h, TX(L"Ocultar o mostrar las listas"), ID_PLEND, 0, 28);
         mkBtn(h, L"1.00x", ID_SPEED, 0, 80);
         mkBtn(h, L"1x", ID_SPDRESET, 0, 56);
         g_spd = mkSlider(h, ID_SPD, -100, 100, 0, 50);   // escala logaritmica: 3^(pos/100) => 0.33x .. 3x
@@ -5623,8 +7167,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         {
             HWND tip = CreateWindowEx(WS_EX_TOPMOST, TOOLTIPS_CLASS, nullptr, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0, h, nullptr, nullptr, nullptr);
             struct TipDef { int id; const wchar_t* t; } tt[] = { { ID_OPEN, TX(L"Abrir archivos") }, { ID_STOP, TX(L"Detener") }, { ID_PREV, TX(L"Anterior") }, { ID_NEXT, TX(L"Siguiente") },
-                { ID_PLSAVE, TX(L"Guardar la lista actual como playlist") }, { ID_SNAP, TX(L"Capturar fotograma") }, { ID_SNAPDIR, TX(L"Abrir carpeta de capturas") }, { ID_SNAPOPT, TX(L"Configuración") }, { ID_ABOUT, TX(L"Acerca de MiauPlayer") }, { ID_NETURL, TX(L"Abrir ruta de red (RTSP, HTTP\u2026)") }, { ID_PLNEW, TX(L"Lista nueva (vac\u00eda la lista actual)") }, { ID_PLIMP, TX(L"Importar playlist (.txt)") }, { ID_PLEXP, TX(L"Exportar la lista actual a .txt") }, { ID_PLMORE, TX(L"M\u00e1s opciones (importar / exportar)") }, { ID_PLCOL, TX(L"Ocultar o mostrar las listas") }, { ID_FOLDER, TX(L"Abrir carpeta") }, { ID_PLAY, TX(L"Reproducir / Pausa") },
-                { ID_LISTBTN, TX(L"Lista de reproducci\u00f3n") }, { ID_OUTBTN, TX(L"Salida de audio") }, { ID_SPEED, TX(L"Velocidad de reproducci\u00f3n") } };
+                { ID_PLSAVE, TX(L"Guardar la lista actual como playlist") }, { ID_SNAP, TX(L"Capturar fotograma") }, { ID_SNAPDIR, TX(L"Abrir carpeta de capturas") }, { ID_SNAPOPT, TX(L"Configuración") }, { ID_ABOUT, TX(L"Acerca de MiauPlayer") }, { ID_NETURL, TX(L"Abrir ruta de red (RTSP, HTTP\u2026)") }, { ID_PLNEW, TX(L"Lista nueva (vac\u00eda la lista actual)") }, { ID_PLIMP, TX(L"Importar playlist (.txt)") }, { ID_PLEXP, TX(L"Exportar la lista actual a .txt") }, { ID_PLMORE, TX(L"M\u00e1s opciones (importar / exportar)") }, { ID_PLCOL, TX(L"Modo oscuro de las listas") }, { ID_PLEND, TX(L"Ocultar o mostrar las listas") }, { ID_FOLDER, TX(L"Abrir carpeta") }, { ID_PLAY, TX(L"Reproducir / Pausa") },
+                { ID_LISTBTN, TX(L"Lista de reproducci\u00f3n") }, { ID_OUTBTN, TX(L"Salida de audio") }, { ID_MUTE, TX(L"Silenciar / activar el sonido") }, { ID_GAINPILL, TX(L"Ajustar la ganancia") }, { ID_EQV0, TX(L"Restablecer a 0 dB") }, { ID_EQV1, TX(L"Restablecer a 0 dB") }, { ID_EQV2, TX(L"Restablecer a 0 dB") }, { ID_SPEED, TX(L"Velocidad de reproducci\u00f3n") } };
             if (tip)
                 for (auto& e : tt) {
                     TOOLINFO ti = { sizeof(ti) };
@@ -5639,6 +7183,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         int ids[3] = { ID_BASS, ID_MID, ID_TREBLE };
         for (int i = 0; i < 3; i++) {
             g_eqTxt[i] = mkStatic(h, ID_EQTXT0 + i);
+            g_eqBtn[i] = mkBtn(h, L"+0 dB", ID_EQV0 + i, 0, 62);
             g_eq[i] = mkSlider(h, ids[i], -12, 12, 0, 3);
             g_eqDb[i] = 0.f;
         }
@@ -5650,6 +7195,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                                   LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS,
                                   0, 0, 100, 100, h, (HMENU)ID_PLLIST, nullptr, nullptr);
         SetWindowSubclass(g_plList, PlProc, 1, 0);
+        applyListTheme();
         EnumChildWindows(h, [](HWND c, LPARAM lp) -> BOOL { SendMessage(c, WM_SETFONT, lp, TRUE); return TRUE; }, (LPARAM)g_font);
         refreshSavedLists();   // lee la carpeta "playlists" y llena la columna derecha
         updateLabels();
@@ -5703,7 +7249,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         SetWindowLong(h, GWL_STYLE, st);
         return r;
     }
+    case WM_MOVE:
+        hideGainPop();
+        return DefWindowProc(h, m, w, l);
     case WM_SIZE:
+        hideGainPop();
         layout(LOWORD(l), HIWORD(l));
         InvalidateRect(h, nullptr, FALSE);
         return 0;
@@ -5717,6 +7267,14 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         SetWindowLong(h, GWL_EXSTYLE, GetWindowLong(h, GWL_EXSTYLE) & ~WS_EX_COMPOSITED);
         RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ALLCHILDREN | RDW_UPDATENOW);
         return 0;
+    case WM_CTLCOLORLISTBOX: {   // zona vacia de las listas (sin elementos): sin esto Windows la pinta de blanco
+        static HBRUSH bl = CreateSolidBrush(C_PANEL), bd = CreateSolidBrush(RGB(18, 20, 22));
+        if ((HWND)l == g_list || (HWND)l == g_plList) {
+            SetBkColor((HDC)w, plBg());
+            return (LRESULT)(g_plDark ? bd : bl);
+        }
+        break;
+    }
     case WM_CTLCOLORBTN:   // fondo oscuro para los botones propios (por defecto Windows usa el color claro de boton)
         return (LRESULT)g_brBg;
     case WM_GETMINMAXINFO: {
@@ -5767,6 +7325,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_TIMER:
+        if (w == 6) { KillTimer(h, 6); if (g_mgOn.load()) mgStart(false); return 0; }
         if (w == 3) { KillTimer(h, 3); g_status.clear(); InvalidateRect(h, nullptr, FALSE); return 0; }
         if (w == 4) { KillTimer(h, 4); askAssociationFirstRun(); return 0; }
         if (w == 5) { KillTimer(h, 5); onDeviceEvent(); return 0; }   // primer arranque: ofrece asociar archivos
@@ -5807,6 +7366,15 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         break;
     case WM_MOUSEWHEEL:
         if (g_fullscreen) fsShow();
+        {   // la rueda cambia el volumen solo en pantalla completa o sobre el video; en barras, listas y demas zonas no hace nada
+            bool ok = g_fullscreen;
+            if (!ok && g_hasVideo) {
+                POINT cp = { (short)LOWORD(l), (short)HIWORD(l) };
+                ScreenToClient(h, &cp);
+                ok = PtInRect(&g_videoRect, cp) != 0;
+            }
+            if (!ok) return 0;
+        }
         setVolume(g_vol01.load() + (GET_WHEEL_DELTA_WPARAM(w) > 0 ? 0.05f : -0.05f));
         return 0;
     case WM_LBUTTONDBLCLK: {
@@ -5816,14 +7384,21 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             GetClientRect(h, &cr);
             const FsL L = fsLayout(cr.right, cr.bottom);
             if (g_fsVisible && PtInRect(&L.bar, p)) { fsMouseDown(h, p); return 0; }   // en los controles no sale
+            videoClickUndo();
             toggleFullscreen();
             return 0;
         }
-        if (g_hasVideo && PtInRect(&g_videoRect, p)) toggleFullscreen();
+        if (g_hasVideo && PtInRect(&g_videoRect, p)) { videoClickUndo(); toggleFullscreen(); }
         return 0;
     }
     case WM_SETCURSOR:
         if (g_fullscreen && LOWORD(l) == HTCLIENT && !g_fsVisible) { SetCursor(nullptr); return TRUE; }   // cursor oculto
+        if (g_cover && !g_fullscreen && LOWORD(l) == HTCLIENT) {   // manita sobre la portada
+            POINT cp;
+            GetCursorPos(&cp);
+            ScreenToClient(h, &cp);
+            if (PtInRect(&g_coverRect, cp)) { SetCursor(LoadCursor(nullptr, IDC_HAND)); return TRUE; }
+        }
         if (LOWORD(l) == HTCLIENT && expandBtnVisible()) {   // manita sobre el boton ampliar
             POINT cp;
             GetCursorPos(&cp);
@@ -5848,17 +7423,31 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     case WM_LBUTTONDOWN: {
         POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
-        if (g_fullscreen) { fsMouseDown(h, p); return 0; }
+        if (g_fullscreen) {
+            RECT fcr;
+            GetClientRect(h, &fcr);
+            const FsL fl = fsLayout(fcr.right, fcr.bottom);
+            const bool onBar = g_fsVisible && PtInRect(&fl.bar, p);
+            fsMouseDown(h, p);
+            if (!onBar) videoClickPause();   // clic sobre el video: pausa / reanuda
+            return 0;
+        }
         if (expandBtnVisible()) {   // boton "ampliar" sobre el video
             const RECT er = expandBtnRect();
             if (PtInRect(&er, p)) { toggleFullscreen(); return 0; }
         }
         RECT cr;
         GetClientRect(h, &cr);
-        if (g_spdOpen && !PtInRect(&g_spdRect, p)) { g_spdOpen = false; relayout(); }
-        if (g_listFloat && !PtInRect(&g_panelRect, p)) { g_listFloat = false; relayout(); }
+        bool closedPanel = false;
+        if (g_spdOpen && !PtInRect(&g_spdRect, p)) { g_spdOpen = false; closedPanel = true; relayout(); }
+        if (g_listFloat && !PtInRect(&g_panelRect, p)) { g_listFloat = false; closedPanel = true; relayout(); }
         int cb = capButtonAt(p.x, p.y, cr.right);
         if (cb >= 0) { g_capDown = cb; SetCapture(h); return 0; }
+        if (g_cover && PtInRect(&g_coverRect, p)) { showCoverWin(); return 0; }   // clic en la portada: se muestra en grande
+        if (g_hasVideo && !closedPanel && PtInRect(&g_videoRect, p) && !(g_listFloat && PtInRect(&g_panelRect, p))) {
+            videoClickPause();   // clic sobre el video: pausa / reanuda
+            return 0;
+        }
         if (PtInRect(&g_waveRect, p) && g_state != ST_STOPPED && !g_live) {
             g_dragging = true;
             SetCapture(h);
@@ -5891,7 +7480,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_MOUSELEAVE:
-        if (g_fullscreen) { if (g_fsHot || g_fsVolHover) { g_fsHot = 0; g_fsVolHover = false; fsInvalidateBar(); } return 0; }
+        if (g_fullscreen) { if (g_fsHot || g_fsVolHover || g_fsSpdHover) { g_fsHot = 0; g_fsVolHover = false; g_fsSpdHover = false; fsInvalidateBar(); } return 0; }
         if (g_expHot) { g_expHot = false; const RECT er = expandBtnRect(); InvalidateRect(h, &er, FALSE); }
         if (g_capHot != -1) { g_capHot = -1; RECT cap = { 0, 0, 4000, CAP_H }; InvalidateRect(h, &cap, FALSE); }
         return 0;
@@ -5925,8 +7514,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     case WM_HSCROLL: {
         HWND src = (HWND)l;
+        if (src) InvalidateRect(src, nullptr, FALSE);   // la perilla es mas ancha que la nativa: se repinta todo el control (evita restos al usar la rueda)
         if (src == g_gain) {
             g_gainDb = (float)SendMessage(g_gain, TBM_GETPOS, 0, 0) / 2.f;
+            g_mgManual = true;   // ajuste manual: hasta la siguiente pista el boton dice "Ganancia"
         } else if (src == g_vol) {
             g_vol01 = (float)SendMessage(g_vol, TBM_GETPOS, 0, 0) / 100.f;
             if (g_vol01.load() > 0) g_muted = false;
@@ -5935,7 +7526,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             speedFromSlider();
         } else {
             for (int i = 0; i < 3; i++)
-                if (src == g_eq[i]) g_eqDb[i] = (float)SendMessage(g_eq[i], TBM_GETPOS, 0, 0);
+                if (src == g_eq[i]) { g_eqDb[i] = (float)SendMessage(g_eq[i], TBM_GETPOS, 0, 0); if (g_valTip && IsWindowVisible(g_valTip)) showValTip(src); }
         }
         updateLabels();
         return 0;
@@ -5949,6 +7540,23 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         }
         return 0;
     case WM_APP_CAPDONE: captureDone((CapResult*)l); return 0;
+    case WM_APP_META: {
+        MetaRes* r = (MetaRes*)l;
+        if (!r) return 0;
+        if (r->gen == g_metaGen.load()) {
+            const bool hadCover = g_cover != nullptr;
+            closeCoverWin();   // la portada abierta era de la pista anterior
+            delete g_cover;
+            g_cover = r->cover;
+            r->cover = nullptr;
+            g_metaText = r->text;
+            if (hadCover != (g_cover != nullptr)) relayout();
+            InvalidateRect(h, nullptr, FALSE);
+        }
+        delete r->cover;
+        delete r;
+        return 0;
+    }
     case WM_APP_FIXMIN: {
         if (g_fullscreen || IsZoomed(h)) return 0;
         RECT wr; GetWindowRect(h, &wr);
@@ -5991,12 +7599,24 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case ID_PLAY: togglePause(); break;
         case ID_STOP: stopAll(); break;
         case ID_MUTE: g_muted = !g_muted.load(); updateLabels(); break;
-        case ID_RESET:
+        case ID_GAINPILL:
+            if (GetTickCount() - g_gainPopClosed > 400) showGainPop();
+            break;
+        case ID_RESET:   // ganancia a 0 dB
+            g_mgManual = true;
             g_gainDb = 0.f;
             SendMessage(g_gain, TBM_SETPOS, TRUE, 0);
-            for (int i = 0; i < 3; i++) { g_eqDb[i] = 0.f; SendMessage(g_eq[i], TBM_SETPOS, TRUE, 0); }
+            InvalidateRect(g_gain, nullptr, FALSE);
             updateLabels();
             break;
+        case ID_EQV0: case ID_EQV1: case ID_EQV2: {
+            const int i = LOWORD(w) - ID_EQV0;
+            g_eqDb[i] = 0.f;
+            SendMessage(g_eq[i], TBM_SETPOS, TRUE, 0);
+            InvalidateRect(g_eq[i], nullptr, FALSE);
+            updateLabels();
+            break;
+        }
         case ID_LIMIT: g_limiter = !g_limiter.load(); InvalidateRect(g_limit, nullptr, FALSE); break;
         case ID_OUTBTN: if (GetTickCount() - g_outMenuClosedOnBtn > 500) showOutputMenu(); break;
         case ID_SPEED: g_spdOpen = !g_spdOpen; relayout(); break;
@@ -6010,7 +7630,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case ID_PLIMP: doImportPlaylist(); break;
         case ID_PLNEW: doNewList(); break;
         case ID_PLEXP: doExportCurrent(); break;
-        case ID_PLCOL: setPlCollapsed(!g_plCollapsed); break;
+        case ID_PLCOL: setPlDark(!g_plDark); break;
+        case ID_PLEND: break;
         case ID_PLMORE: if (GetTickCount() - g_moreMenuClosedOnBtn > 500) showMoreMenu(); break;
         case ID_LISTBTN: g_listFloat = !g_listFloat; relayout(); break;
         case ID_PEAKON: g_peakOn = !g_peakOn.load(); InvalidateRect(g_peakChk, nullptr, FALSE); break;
@@ -6036,6 +7657,15 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_APP_OPENED:
+        return 0;
+    case WM_APP_MGRES:
+        mgOnResult((MgRes*)l);
+        return 0;
+    case WM_APP_MGDONE:
+        mgOnDone((int)w);
+        return 0;
+    case WM_APP_MGSDONE:
+        mgOnSDone((MgSDone*)l);
         return 0;
     case WM_APP_END:
         if ((int)w == g_gen) nextTrack(1, true);
@@ -6177,7 +7807,9 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
 
     RECT wa = { 0, 0, 1024, 728 };
     SystemParametersInfo(SPI_GETWORKAREA, 0, &wa, 0);
-    { DWORD cv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"PlaylistCollapsed", cv)) g_plCollapsed = cv != 0; }
+    { DWORD cv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"PlaylistDark", cv)) g_plDark = cv != 0; }   // el modo "ocultar lista" ya no existe
+    { DWORD sv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"MiauSilence", sv)) g_silOn = sv != 0; }
+    { DWORD lv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"MiauSilenceLevel", lv)) g_silLvl = (lv == 26) ? 26 : 32; }
     g_expandH = MIN_H_FULL;
     // la ventana se abre ya en el tamano minimo permitido
     const int winW = std::min(MIN_W, (int)(wa.right - wa.left) - 16);

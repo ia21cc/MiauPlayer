@@ -1,5 +1,150 @@
 # Cambios
 
+## 2.0
+
+- Primera version para Microsoft Store. Reune todas las mejoras de la serie 1.7 (ver abajo) mas los cambios de esta version.
+- Clic sobre el video: pausa y, con otro clic, reanuda la reproduccion (en la ventana y en pantalla completa). El doble clic sigue entrando o saliendo de pantalla completa sin dejar el video en pausa.
+- Velocidad de reproduccion en pantalla completa: nuevo icono de velocimetro en los controles flotantes, entre el volumen y la captura de fotograma. Al pasar el mouse se abre un deslizador (0.33x a 3x, con iman en 1x) y un clic en el icono vuelve a 1x. El icono se ve dorado cuando la velocidad no es 1x. Usa la misma velocidad que el panel normal.
+
+- La opcion del menu del engranaje "Asociar tipos de archivo" ahora se llama "Hacer de MiauPlayer mi reproductor predeterminado" (en ingles "Make MiauPlayer my default player", en portugues "Tornar o MiauPlayer meu player padrao").
+- MiauGain ya no hace esperar a que se analice toda la lista: la pista que suena se mide primero y su ganancia se aplica en cuanto esta lista; despues se siguen midiendo las demas y cada una usa su valor apenas se mide. Si saltas a una pista aun sin medir, pasa al frente de la cola. Esto incluye al activar MiauGain desde una lista guardada que esta cargada (antes sus mediciones no se usaban hasta terminar todo el lote).
+
+
+## 1.7.58
+
+- MiauSilence ahora es un submenú con dos niveles: "Sensible" (silencio por debajo de -26 dBFS, salta voces muy bajitas al final o inicio) y "Normal" (por debajo de -32 dBFS), además de "Desactivado". Sigue actuando solo al inicio y al final, desde 3 s.
+
+## 1.7.57
+
+- MiauSilence actua desde 3 segundos de silencio (antes 10 s) y elimina todo el silencio continuo (por debajo de -32 dBFS) que haya desde el inicio hacia adelante y desde el final hacia atras, sin limite de duracion. Ya no deja 2 segundos de margen: entra con un fundido de 0,3 s y sale con un fundido de 0,4 s. Los silencios de menos de 3 s no se tocan, ni los del medio de la cancion.
+
+## 1.7.56
+
+- MiauSilence ahora considera silencio todo lo que está por debajo de -32 dBFS (antes -60 dBFS) y su opción del menú dice "saltar silencios a inicio y fin". Solo actúa al inicio y al final de la pista, nunca en partes intermedias de la canción.
+
+## 1.7.55
+
+- MiauGain ahora ofrece dos objetivos: -14 LUFS (suave y limpio) y -12 LUFS (equilibrado). Se elimina el objetivo -8 LUFS. Las listas guardadas con -11, -10 u -8 pasan a usar -12 al abrirse.
+
+## 1.7.54
+
+- Se revierte el cambio de la 1.7.53 (búfer único al minimizar/restaurar): en algunos equipos dejaba la ventana transparente al restaurarla. Vuelve a comportarse como la 1.7.52.
+
+## 1.7.53
+
+- Al restaurar la ventana después de minimizarla ya no deberían verse por un instante los cuadros blancos de los controles: la ventana se pinta en un solo búfer durante la minimización y la restauración.
+
+## 1.7.52
+
+- El aviso al cambiar de lista también funciona cuando la lista cargada es una lista guardada a la que se le agregaron, quitaron o reordenaron pistas sin guardar los cambios: pregunta antes de volver a cargar la lista guardada y perder esos cambios. Si cancelas, la selección vuelve a la lista que tenías.
+
+## 1.7.51
+
+- Si estás escuchando una lista temporal sin guardar (más de una pista) y haces clic en una lista guardada (o la abres con Enter o desde su menú), ahora aparece un aviso para continuar o cancelar, y así no se pierde la lista armada por accidente.
+
+## 1.7.50
+
+- El modo oscuro de las listas es ahora el predeterminado para quien instala MiauPlayer por primera vez (se puede cambiar a claro con el botón de la luna/sol).
+- Nueva opción "Restablecer controles" en el menú de opciones (encima de "Acerca de"): deja la velocidad en 1.00x, la ganancia y el ecualizador en 0 dB y desactiva MiauGain (en memoria) y MiauSilence de un solo golpe. No toca los ajustes de MiauGain guardados en una lista guardada.
+
+## 1.7.49
+
+- Modo oscuro de las listas: corregido el fondo blanco que aparecía cuando la lista de reproducción o las listas guardadas estaban vacías.
+- Nuevos colores del modo oscuro: barra del título en degradado azul petróleo → morado oscuro, listas casi negras, pista actual en vino y contorno degradado fino.
+- El botón de modo oscuro (luna/sol) tiene ahora un borde fino para que se note que es un botón.
+
+## 1.7.48
+
+- Se quita el modo de ocultar la lista. En su lugar, el botón junto a "Playlist" activa el modo oscuro de las listas: la barra del título, la lista de reproducción y las listas guardadas se vuelven oscuras, con el contorno degradado. Vuelve a pulsarlo para regresar al modo claro. La elección se recuerda.
+
+## 1.7.47
+
+- Con la lista oculta, al agrandar o maximizar la ventana el recuadro de la forma de onda crece, pero la onda mantiene su altura normal y queda centrada.
+
+## 1.7.46
+
+- Con la lista de reproducción oculta y sin video, al maximizar o agrandar la ventana la forma de onda crece con ella y se llena toda la pantalla (ya no queda espacio vacío ni se estira solo hacia los lados). Se quita el alto fijo de la 1.7.45.
+
+## 1.7.45
+
+- Con la lista de reproducción oculta y sin video, la ventana ya no se puede estirar hacia abajo: se acabó el espacio vacío bajo la barra de Playlist. Si estaba más alta (por ejemplo al terminar un video), se ajusta sola.
+
+## 1.7.44
+
+- La ventana "Información de la pista" ahora incluye la fila "Sonoridad (LUFS)" con el botón "Medir" (y "Volver a medir"): mide en segundo plano, sin afectar la reproducción, y muestra la sonoridad y el pico real de la pista. Si la lista usa MiauGain, también muestra la ganancia que se aplica y guarda la medición.
+
+## 1.7.43
+
+- La portada ampliada ahora tambien se cierra al hacer clic fuera de la imagen (ademas de la X, Esc, clic derecho o un segundo clic en la miniatura).
+
+## 1.7.42
+- Barra de la lista de reproduccion: ahora hay una separacion de 10 px entre el ecualizador y la barra, igual con la lista abierta u oculta (la altura minima de la ventana sube lo mismo).
+- Con la lista oculta, el borde degradado (violeta, azul y cian) rodea todo el contorno de la barra.
+- Corregido: con la lista abierta, la cabecera estaba un pixel desalineada con el borde izquierdo del panel de listas.
+
+## 1.7.41
+- MiauGain: con MiauGain activo, las pistas que se agregan a la lista mientras suena otra se analizan de inmediato en segundo plano (con la prioridad mas baja, sin tocar el audio), de modo que ya tienen su ganancia lista cuando les toca sonar.
+
+## 1.7.40
+- MiauGain: los objetivos pasan a ser -14 LUFS (suave y limpio), -11 LUFS (equilibrado) y -8 LUFS (fuerte). En el panel de la lista de reproduccion, MiauGain se activa desde el menu de los 3 puntitos (en memoria); en las listas guardadas sigue en el clic derecho. Si se mueve la perilla de ganancia a mano, el boton dice "Ganancia" hasta que cambie la pista.
+- Nuevo: **MiauSilence** (menu de los 3 puntitos, activar o desactivar). Si una pista empieza con 10 s o mas de silencio, solo se oyen 2 s y se salta el resto; si termina con 10 s o mas de silencio, tras 2 s pasa a la siguiente pista. Es un ajuste general: lo respetan tambien las listas guardadas.
+- Nuevo: al hacer clic en la portada se muestra en una ventana flotante (maximo 350 x 350 px, sin ampliar las mas pequenas y manteniendo su proporcion), con boton para cerrarla.
+- El icono de lista del final de la barra de playlist ahora se mantiene tambien con la lista abierta.
+
+## 1.7.39
+- MiauGain ahora funciona de dos maneras. Desde la **lista de reproduccion** (panel izquierdo) normaliza solo en memoria, sin guardar la lista ni escribir ningun fichero; las pistas que se agregan despues se analizan solas. Desde una **lista guardada** (panel derecho, clic derecho) las mediciones se guardan al final del fichero de esa lista (no hace falta cargarla) y se usan cada vez que se cargue.
+- Barra de la lista de reproduccion oculta: ahora es oscura, con una linea inferior degradada (violeta, azul y cian); al mostrar la lista recupera sus colores de siempre. El autor y titulo que se desplazan ahora recorren casi toda la barra, desde la flecha hasta justo antes de un nuevo icono de lista al final de la barra, que tambien muestra las listas.
+
+## 1.7.38
+- Nuevo: **MiauGain**, normalizacion de volumen por lista. Clic derecho sobre la lista de reproduccion > "MiauGain: normalizar volumen de la lista" y se elige el objetivo: -14 LUFS (suave y limpio), -12 LUFS (equilibrado) o -10 LUFS (fuerte). El programa analiza solo, en segundo plano, la sonoridad y el pico de cada pista (sin modificar ningun archivo) y al reproducir mueve la perilla de ganancia automaticamente, de modo que se ve cuantos dB se suman o se restan. Las pistas nuevas que se agregan a la lista se analizan al guardarla.
+- Las mediciones se guardan al final del fichero .txt de la lista, en lineas comentadas que empiezan con `#MIAUGAIN|` (las versiones anteriores y otros programas las ignoran). "Quitar MiauGain de esta lista" lo desactiva.
+- En una lista con MiauGain se ignora ReplayGain. El boton de ganancia muestra "MiauGain" mientras esta activo.
+- La ganancia ahora va de **-10 a +10 dB** (antes 0 a +10); el 0 queda en el centro de la barra flotante. Al subir, MiauGain nunca deja que el pico pase de 0 dBFS.
+- Corregido: la rueda del mouse ya no cambia el volumen sobre la barra de listas ni otras zonas, y en todas las perillas girar hacia arriba las mueve a la derecha (1.7.36 y 1.7.37).
+
+## 1.7.37
+- Corregido: al girar la rueda del mouse hacia arriba, las perillas del ecualizador (y la de velocidad) se movian hacia la izquierda. Ahora todas las perillas se comportan igual que la de volumen: rueda hacia arriba = hacia la derecha (sube), hacia abajo = hacia la izquierda (baja).
+
+## 1.7.36
+- Corrección: la rueda del mouse ya no cambia el volumen al pasar sobre la barra de "Lista de reproducción", las listas ni otras zonas de la ventana. Ahora solo cambia el volumen sobre la perilla de volumen, sobre el video y en pantalla completa.
+- Se mantiene el botón de información (Acerca de) tal como estaba; no se añade botón de restablecer.
+
+## 1.7.34
+- Corregido: al usar la rueda del mouse sobre las barras, las perillas circulares dejaban restos dibujados (un circulo tras otro) sobre la barra. Ahora cualquier cambio de valor repinta el control completo.
+
+## 1.7.33
+- La barra flotante de ganancia ya no se cierra mientras se mantiene pulsado el mouse al arrastrar la perilla, aunque el puntero salga del area de la barra.
+- Con portada, el tiempo de la pista y el estado (Reproduciendo / Pausa) se alinean a la derecha y la portada se muestra mas grande (70 x 70 px), ocupando la fila del tiempo y la del volumen. Sin portada el texto sigue alineado a la izquierda.
+
+## 1.7.32
+- Todas las barras (ecualizador, ganancia y velocidad, ademas del volumen) usan ahora la perilla circular con aro degradado: cian-azul en el volumen, violeta-magenta en el ecualizador, coral-rosa en la ganancia y dorado-naranja en la velocidad.
+- Todas tienen la misma sensibilidad que el volumen: un clic en cualquier punto del control coloca la perilla ahi mismo y permite arrastrarla. En el ecualizador se mantiene la etiqueta flotante con el valor mientras se arrastra.
+- Las marcas bajo las barras se ajustaron al nuevo ancho de la perilla.
+
+## 1.7.31
+- Nueva perilla redonda para el volumen: aro degradado cian-azul con centro oscuro y un brillo suave.
+- Mayor sensibilidad en el volumen, al estilo del control de volumen de Windows: un clic en cualquier punto del control (aunque sea un poco fuera de la perilla) coloca la perilla ahi mismo y permite arrastrarla de inmediato.
+
+## 1.7.30
+- Corregida la barra flotante de ganancia, que no llegaba a mostrarse: ahora se abre siempre y se cierra al hacer clic fuera, con Esc o al mover la ventana.
+- El boton "Ganancia" es el que abre la barra flotante y, a su derecha, se muestra la ganancia en tiempo real.
+- El boton de silencio (bocina) tiene ahora un borde para que se note que es un boton.
+- Ecualizador: se eliminaron los parpadeos de los botones "+0 dB" al mover los deslizadores. Esos botones mantienen siempre el texto "+0 dB" (y siguen restableciendo su banda al pulsarlos); el valor se muestra en una etiqueta flotante solo mientras se pulsa o arrastra el deslizador.
+- Menos repintados al mover cualquier control (los textos solo se actualizan si cambian).
+
+## 1.7.29
+- Ganancia: se quito el candado y la barra fija. Ahora la fila muestra "Ganancia:" con un boton que indica el valor actual (por ejemplo "+3 dB"); al pulsarlo aparece una barra flotante (de 0 a +10 dB) con un mini boton "+0 dB" al final para volver a cero. Se cierra al hacer clic fuera o con Esc.
+- La barra de volumen ya no lleva las lineas (marcas) perpendiculares.
+- Con la ganancia reducida a un boton, la fila queda mas compacta y la ventana mantiene su ancho minimo de siempre (600 px).
+
+## 1.7.28
+- Rediseno de los controles: volumen y ganancia en una sola fila, con un icono de bocina junto a "Volumen" que silencia al pulsarlo (queda con la linea diagonal roja). El ecualizador muestra el valor en un boton "+0 dB" junto a cada nombre; al pulsarlo esa banda vuelve a 0 dB.
+- Ganancia: nuevo candado junto al boton "+0 dB". Arranca bloqueado (candado cerrado) y hay que pulsarlo (candado abierto) para poder mover la ganancia. Solo admite de 0 a +10 dB y su valor se muestra encima del candado.
+- El icono del boton de salida de audio ahora son unos auriculares.
+- Portada: si el tema tiene imagen de portada en sus etiquetas, se muestra a la izquierda de la fila de volumen.
+- Con la lista de reproduccion oculta, la barra muestra "Autor - Titulo" del tema que suena, desplazandose hacia la izquierda hasta el centro de la barra y repitiendose. Si el tema no tiene etiquetas se usa el nombre del archivo. La barra de titulo de la ventana ya no muestra el nombre del tema.
+- El indicador de pico se acorto ("Pico: x dBFS  satura!") para que quepa en la nueva fila.
+
 ## 1.7.27
 - Icono de ocultar/mostrar la lista invertido: flecha hacia arriba con la lista visible y hacia abajo cuando esta oculta.
 - Version MSIX: el icono del mosaico de Inicio (150x150) se veia demasiado grande porque la imagen llenaba todo el mosaico; ahora lleva margen y se ve del mismo tamano que en la version .exe.
