@@ -1,5 +1,9 @@
 # Cambios
 
+## 2.0.1
+
+- ReplayGain ahora viene desactivado por defecto en las instalaciones nuevas (antes venia en modo Pista). Quien ya eligio una opcion en el menu del engranaje conserva la suya; quien nunca la toco pasa a Desactivado. Se puede activar en Configuracion > ReplayGain > Pista o Album.
+
 ## 2.0
 
 - Primera version para Microsoft Store. Reune todas las mejoras de la serie 1.7 (ver abajo) mas los cambios de esta version.

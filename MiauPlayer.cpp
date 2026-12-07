@@ -1104,7 +1104,7 @@ static bool g_mgManual = false;               // el usuario movio la perilla de 
 static std::atomic<int> g_silLvl(32);         // MiauSilence: nivel de silencio en -dBFS (26 = sensible, 32 = normal)
 static std::atomic<bool> g_silOn(false);      // MiauSilence: saltar el silencio (por debajo de -32 dBFS) al inicio y al final de las pistas
 static std::atomic<int> g_mgTarget(-12);      // objetivo de MiauGain en LUFS (-14, -12 o -10)
-static std::atomic<int> g_rgMode(1);          // ReplayGain: 0 = desactivado, 1 = pista, 2 = album
+static std::atomic<int> g_rgMode(0);          // ReplayGain: 0 = desactivado (por defecto), 1 = pista, 2 = album
 static std::atomic<float> g_speed(1.0f);     // velocidad de reproduccion 1/3x .. 3x (el tono se conserva)
 static std::atomic<float> g_eqDb[3];
 static std::atomic<bool> g_limiter(false);
@@ -6360,7 +6360,7 @@ static void onTimer() {
 }
 
 // ------------------------------------------------------------ ventana "Acerca de"
-#define APP_VERSION L"2.0"
+#define APP_VERSION L"2.0.1"
 static const wchar_t* kAboutClass = L"MiauAbout";
 static const wchar_t* kSiteUrl = L"https://ia21.cc";
 static const wchar_t* kKofiUrl = L"https://ko-fi.com/miauapps";
