@@ -1,5 +1,13 @@
 # Cambios
 
+## 2.2.0
+
+- Icono en la Microsoft Store: el dibujo del icono ocupaba solo el 54 % del lienzo de la baldosa (Square150x150Logo) y se veia mas pequeño que el de otras apps; ahora ocupa cerca del 92 %. Solo afecta a la ficha de la tienda y a la baldosa de Inicio; el icono de la barra de tareas, de la lista de aplicaciones y de los archivos no cambia.
+- Pantalla completa, volumen: el icono del parlante solo muestra u oculta su panel flotante (un clic lo oculta y otro, sin mover el mouse, lo vuelve a mostrar); ya no silencia. El silencio se activa con un boton amarillo "Mute" a la derecha del porcentaje (con el sonido silenciado dice "Quitar mute").
+- Pantalla completa, velocidad: el icono muestra u oculta su panel. El boton amarillo "1.00x" solo sirve para volver a la velocidad normal; la velocidad actual se muestra como texto a su derecha. Estos cambios solo afectan a la pantalla completa.
+- Se quito el clic sobre el video para pausar (evita pausas al ampliar el video): se sigue pausando con la barra espaciadora y con el boton de reproducir. El doble clic sigue entrando y saliendo de pantalla completa.
+- Al salir de pantalla completa ya no se ve por un instante un cuadro blanco (la lista) antes de que la ventana recupere su aspecto.
+
 ## 2.1
 
 - Ventana principal mas compacta: el tiempo y el estado, el volumen y la ganancia van en una sola fila. Si el tema tiene portada, se mantienen las dos filas junto a ella.

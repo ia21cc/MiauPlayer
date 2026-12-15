@@ -371,6 +371,12 @@ static const TrEntry kTr[] = {
     { L"Mostrar u ocultar el ecualizador",
       L"Show or hide the equalizer",
       L"Mostrar ou ocultar o equalizador" },
+    { L"Mute",
+      L"Mute",
+      L"Mute" },
+    { L"Quitar mute",
+      L"Unmute",
+      L"Reativar som" },
     { L"Cerrar la lista",
       L"Close the list",
       L"Fechar a lista" },
@@ -1102,6 +1108,9 @@ static bool g_fsVolHover = false;
 static bool g_eqOpen = false;   // ecualizador visible (boton EQ); arranca oculto
 static int g_eqBefore = 0, g_eqAfter = 0;   // alto de la ventana antes / despues de abrir el EQ (para devolverla a su tamano)
 static bool g_fsSpdHover = false;   // panel de velocidad abierto (el mouse esta sobre el icono o sobre el panel)
+static bool g_fsVolOff = false, g_fsSpdOff = false;   // panel ocultado con un clic en su icono: no se reabre hasta que el mouse salga del icono
+static RECT g_fsSpdPill = { 0, 0, 0, 0 };            // boton amarillo "1.00x" del panel de velocidad (ultimo pintado)
+static RECT g_fsVolPill = { 0, 0, 0, 0 };            // boton amarillo "Mute" del panel de volumen (ultimo pintado)
 static const DWORD kFsHideMs = 3000;
 static std::wstring g_toast;          // aviso breve sobre el video (pantalla completa)
 static DWORD g_toastUntil = 0;
@@ -2015,19 +2024,6 @@ static void togglePause() {
     } else if (!g_playlist.empty()) {
         playIndex(g_cur >= 0 ? g_cur : 0);
     }
-}
-
-// clic sobre el video: pausa / reanuda (solo si hay algo sonando o en pausa)
-static DWORD g_vidClickTick = 0;
-static void videoClickPause() {
-    if (g_state != ST_PLAYING && g_state != ST_PAUSED) return;
-    togglePause();
-    g_vidClickTick = GetTickCount();
-}
-// el segundo clic de un doble clic (pantalla completa) deshace la pausa que hizo el primero
-static void videoClickUndo() {
-    if (g_vidClickTick && (GetTickCount() - g_vidClickTick) <= GetDoubleClickTime() + 100 && (g_state == ST_PLAYING || g_state == ST_PAUSED)) togglePause();
-    g_vidClickTick = 0;
 }
 
 static void seekTo(double sec);
@@ -5230,8 +5226,20 @@ static void layout(int w, int h) {
     }
     // Solo se muestran todos los controles al salir de pantalla completa. Mostrarlos siempre y volver a ocultar algunos
     // (listas, panel de velocidad) en cada cambio de tamano dejaba a esas listas dibujadas encima de los demas controles.
+    // al salir de pantalla completa se congela el dibujo mientras se muestran los controles y el diseno vuelve a ocultar los
+    // que no tocan (listas, paneles); asi no se ve por un instante el cuadro blanco de la lista
+    struct RedrawGuard {
+        bool on = false;
+        ~RedrawGuard() {
+            if (!on) return;
+            SendMessage(g_hwnd, WM_SETREDRAW, TRUE, 0);
+            RedrawWindow(g_hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+        }
+    } redrawGuard;
     if (g_childrenHidden) {
         g_childrenHidden = false;
+        SendMessage(g_hwnd, WM_SETREDRAW, FALSE, 0);
+        redrawGuard.on = true;
         EnumChildWindows(g_hwnd, [](HWND c, LPARAM) -> BOOL { ShowWindow(c, SW_SHOW); return TRUE; }, 0);
     }
     const bool video = g_hasVideo.load();
@@ -5565,7 +5573,7 @@ static void toggleFullscreen() {
         MONITORINFO mi = { sizeof(mi) };
         GetMonitorInfo(MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST), &mi);
         g_fullscreen = true;
-        g_fsVisible = true; g_fsLastMove = GetTickCount(); g_fsDrag = 0; g_fsHot = 0; g_fsVolHover = false; g_fsSpdHover = false; g_fsLastPos = { -1, -1 };
+        g_fsVisible = true; g_fsLastMove = GetTickCount(); g_fsDrag = 0; g_fsHot = 0; g_fsVolHover = false; g_fsSpdHover = false; g_fsVolOff = false; g_fsSpdOff = false; g_fsLastPos = { -1, -1 };
         SetWindowLong(g_hwnd, GWL_STYLE, (g_savedStyle & ~WS_OVERLAPPEDWINDOW) | WS_POPUP);
         SetWindowPos(g_hwnd, HWND_TOP, mi.rcMonitor.left, mi.rcMonitor.top, mi.rcMonitor.right - mi.rcMonitor.left,
                      mi.rcMonitor.bottom - mi.rcMonitor.top, SWP_FRAMECHANGED | SWP_NOOWNERZORDER);
@@ -5901,7 +5909,7 @@ static FsL fsLayout(int W, int H) {
     const int vL = spL - 6 - 48;
     l.vol = { vL, cy - 24, vL + 48, cy + 24 };
     const int vC = vL + 24;                              // el panel de volumen se abre justo encima del parlante (como el de velocidad)
-    l.volPop = { vC - 100, cy - 24 - 58, vC + 100, cy - 24 };
+    l.volPop = { vC - 120, cy - 24 - 58, vC + 120, cy - 24 };
     l.volSlider = { (int)l.volPop.left + 14, (int)l.volPop.top + 28, (int)l.volPop.right - 14, (int)l.volPop.top + 54 };
     l.total = { vL - 12 - 70, cy - 12, vL - 12, cy + 12 };
     l.seek = { 150, cy - 14, (int)l.total.left - 14, cy + 14 };
@@ -6055,19 +6063,60 @@ static void paintFsControls(HDC dc, int W, int H) {
         DrawText(dc, t.c_str(), -1, &r, fmt | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
     };
     txt(L.elapsed, fmtTime(pos), DT_LEFT, RGB(255, 255, 255));
+    g_fsVolPill = { 0, 0, 0, 0 };
     if (g_fsVolHover || g_fsDrag == 2) {
+        const bool mt = g_muted.load();
         wchar_t vb[64];
-        swprintf(vb, 64, L"%ls %d%%", TX(L"Volumen:"), (int)lroundf((g_muted.load() ? 0.f : g_vol01.load()) * 100.f));
-        RECT lr = { L.volPop.left + 8, L.volPop.top + 4, L.volPop.right - 8, L.volPop.top + 28 };
-        txt(lr, vb, DT_CENTER, RGB(255, 255, 255));
+        swprintf(vb, 64, L"%ls %d%%", TX(L"Volumen:"), (int)lroundf((mt ? 0.f : g_vol01.load()) * 100.f));
+        const std::wstring vtxt = vb, btn = mt ? TX(L"Quitar mute") : TX(L"Mute");
+        SIZE s1 = { 0, 0 }, s2 = { 0, 0 };
+        GetTextExtentPoint32(dc, vtxt.c_str(), (int)vtxt.size(), &s1);
+        GetTextExtentPoint32(dc, btn.c_str(), (int)btn.size(), &s2);
+        const int pad = 8, gap = 10, tot = (int)s1.cx + gap + (int)s2.cx + pad * 2;
+        const int x0 = ((int)L.volPop.left + (int)L.volPop.right - tot) / 2, ty = (int)L.volPop.top + 4;
+        const RECT vr1 = { x0, ty, x0 + (int)s1.cx + 2, ty + 24 };
+        const RECT pill = { x0 + (int)s1.cx + gap, ty + 2, x0 + (int)s1.cx + gap + (int)s2.cx + pad * 2, ty + 22 };
+        g_fsVolPill = pill;
+        {   // boton amarillo a la derecha del porcentaje: silencia / quita el silencio
+            Graphics gp(dc);
+            gp.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            GraphicsPath pp;
+            rrPath(pp, (float)pill.left, (float)pill.top, (float)(pill.right - pill.left), (float)(pill.bottom - pill.top), 9.f);
+            SolidBrush yb(Gdiplus::Color(255, 255, 206, 84));
+            gp.FillPath(&yb, &pp);
+            gp.Flush();
+        }
+        txt(vr1, vtxt, DT_LEFT, RGB(255, 255, 255));
+        RECT br = { pill.left, ty, pill.right, ty + 24 };
+        SetTextColor(dc, RGB(32, 34, 40));
+        DrawText(dc, btn.c_str(), -1, &br, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
     }
+    g_fsSpdPill = { 0, 0, 0, 0 };
     if (g_fsSpdHover || g_fsDrag == 3) {
-        wchar_t sb[64];
-        const float sp = g_speed.load();
-        if (fabsf(sp - 1.f) < 0.0005f) swprintf(sb, 64, TX(L"Velocidad: 1.00x  (normal)"));
-        else swprintf(sb, 64, TX(L"Velocidad: %.2fx"), sp);
-        RECT lr = { L.spdPop.left + 8, L.spdPop.top + 4, L.spdPop.right - 8, L.spdPop.top + 28 };
-        txt(lr, sb, DT_CENTER, RGB(255, 255, 255));
+        wchar_t rb[16], sb[64];
+        swprintf(rb, 16, L"%.2fx", 1.0);                              // el boton siempre dice 1.00x: solo sirve para reiniciar
+        swprintf(sb, 64, TX(L"Velocidad: %.2fx"), g_speed.load());     // la velocidad actual va a su derecha
+        SIZE s1 = { 0, 0 }, s2 = { 0, 0 };
+        GetTextExtentPoint32(dc, rb, (int)wcslen(rb), &s1);
+        GetTextExtentPoint32(dc, sb, (int)wcslen(sb), &s2);
+        const int pad = 8, gap = 10, tot = (int)s1.cx + pad * 2 + gap + (int)s2.cx;
+        const int x0 = ((int)L.spdPop.left + (int)L.spdPop.right - tot) / 2, ty = (int)L.spdPop.top + 4;
+        const RECT pill = { x0, ty + 2, x0 + (int)s1.cx + pad * 2, ty + 22 };
+        const RECT txr = { pill.right + gap, ty, pill.right + gap + (int)s2.cx + 2, ty + 24 };
+        g_fsSpdPill = pill;
+        {   // boton amarillo: devuelve la velocidad a 1.00x
+            Graphics gp(dc);
+            gp.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            GraphicsPath pp;
+            rrPath(pp, (float)pill.left, (float)pill.top, (float)(pill.right - pill.left), (float)(pill.bottom - pill.top), 9.f);
+            SolidBrush yb(Gdiplus::Color(255, 255, 206, 84));
+            gp.FillPath(&yb, &pp);
+            gp.Flush();
+        }
+        RECT br = { pill.left, ty, pill.right, ty + 24 };
+        SetTextColor(dc, RGB(32, 34, 40));
+        DrawText(dc, rb, -1, &br, DT_CENTER | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
+        txt(txr, sb, DT_LEFT, RGB(255, 255, 255));
     }
     if (live) txt(L.total, TX(L"\u25CF EN VIVO"), DT_RIGHT, RGB(255, 110, 104));
     else txt(L.total, dur > 0 ? fmtTime(dur) : L"--:--", DT_RIGHT, RGB(255, 255, 255));
@@ -6086,9 +6135,13 @@ static void fsMouseMove(HWND h, POINT p) {
     GetClientRect(h, &cr);
     const FsL L = fsLayout(cr.right, cr.bottom);
     if (p.x != g_fsLastPos.x || p.y != g_fsLastPos.y) { g_fsLastPos = p; fsShow(); }
-    const bool volz = g_fsVisible && (PtInRect(&L.vol, p) || (g_fsVolHover && PtInRect(&L.volPop, p)));
+    const bool volOver = g_fsVisible && (PtInRect(&L.vol, p) || (g_fsVolHover && PtInRect(&L.volPop, p)));
+    if (!volOver && g_fsDrag != 2) g_fsVolOff = false;   // el mouse salio del icono: el panel puede volver a abrirse
+    const bool volz = volOver && !g_fsVolOff;
     const bool volHover = volz || g_fsDrag == 2;
-    const bool spdHover = g_fsVisible && (PtInRect(&L.spd, p) || (g_fsSpdHover && PtInRect(&L.spdPop, p)) || g_fsDrag == 3);
+    const bool spdOver = g_fsVisible && (PtInRect(&L.spd, p) || (g_fsSpdHover && PtInRect(&L.spdPop, p)) || g_fsDrag == 3);
+    if (!spdOver) g_fsSpdOff = false;
+    const bool spdHover = spdOver && !g_fsSpdOff;
     int hot = 0;
     if (g_fsVisible) {
         if (PtInRect(&L.play, p)) hot = 1;
@@ -6124,7 +6177,13 @@ static bool fsMouseDown(HWND h, POINT p) {
     fsShow();
     if (PtInRect(&L.play, p)) { togglePause(); fsInvalidateBar(); return true; }
     if (PtInRect(&L.cap, p)) { captureFrame(); return true; }
-    if (PtInRect(&L.spd, p)) { resetSpeed(); fsInvalidateBar(); return true; }   // clic en el icono: vuelve a 1x
+    if (PtInRect(&L.spd, p)) {   // clic en el icono de velocidad: oculta su panel (otro clic lo vuelve a abrir)
+        if (g_fsSpdHover) { g_fsSpdHover = false; g_fsSpdOff = true; }
+        else { g_fsSpdOff = false; g_fsSpdHover = true; }
+        fsInvalidateBar();
+        return true;
+    }
+    if (g_fsSpdHover && g_fsSpdPill.right > g_fsSpdPill.left && PtInRect(&g_fsSpdPill, p)) { resetSpeed(); fsInvalidateBar(); return true; }   // boton amarillo: vuelve a 1.00x
     if (g_fsSpdHover && PtInRect(&L.spdSlider, p)) {
         g_fsDrag = 3;
         SetCapture(h);
@@ -6133,7 +6192,13 @@ static bool fsMouseDown(HWND h, POINT p) {
         return true;
     }
     if (PtInRect(&L.exitB, p)) { toggleFullscreen(); return true; }
-    if (PtInRect(&L.vol, p)) { g_muted = !g_muted.load(); updateLabels(); fsInvalidateBar(); return true; }
+    if (g_fsVolHover && g_fsVolPill.right > g_fsVolPill.left && PtInRect(&g_fsVolPill, p)) { g_muted = !g_muted.load(); updateLabels(); fsInvalidateBar(); return true; }   // boton "Mute"
+    if (PtInRect(&L.vol, p)) {   // el icono solo oculta / muestra el panel de volumen; el silencio esta en su boton "Mute"
+        if (g_fsVolHover) { g_fsVolHover = false; g_fsVolOff = true; }
+        else { g_fsVolOff = false; g_fsVolHover = true; }
+        fsInvalidateBar();
+        return true;
+    }
     if ((g_fsVolHover) && PtInRect(&L.volSlider, p)) {
         g_fsDrag = 2;
         SetCapture(h);
@@ -6172,7 +6237,7 @@ static void fsTick() {
     if (want != g_fsVisible) {
         g_fsVisible = want;
         g_fsHot = 0;
-        g_fsVolHover = false; g_fsSpdHover = false;
+        g_fsVolHover = false; g_fsSpdHover = false; g_fsVolOff = false; g_fsSpdOff = false;
         InvalidateRect(g_hwnd, nullptr, FALSE);
         if (!want) {
             POINT cp;
@@ -6743,7 +6808,7 @@ static void onTimer() {
 }
 
 // ------------------------------------------------------------ ventana "Acerca de"
-#define APP_VERSION L"2.1"
+#define APP_VERSION L"2.2.0"
 static const wchar_t* kAboutClass = L"MiauAbout";
 static const wchar_t* kSiteUrl = L"https://ia21.cc";
 static const wchar_t* kKofiUrl = L"https://ko-fi.com/miauapps";
@@ -7776,11 +7841,10 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             GetClientRect(h, &cr);
             const FsL L = fsLayout(cr.right, cr.bottom);
             if (g_fsVisible && PtInRect(&L.bar, p)) { fsMouseDown(h, p); return 0; }   // en los controles no sale
-            videoClickUndo();
             toggleFullscreen();
             return 0;
         }
-        if (g_hasVideo && PtInRect(&g_videoRect, p)) { videoClickUndo(); toggleFullscreen(); }
+        if (g_hasVideo && PtInRect(&g_videoRect, p)) toggleFullscreen();
         return 0;
     }
     case WM_SETCURSOR:
@@ -7815,15 +7879,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     case WM_LBUTTONDOWN: {
         POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
-        if (g_fullscreen) {
-            RECT fcr;
-            GetClientRect(h, &fcr);
-            const FsL fl = fsLayout(fcr.right, fcr.bottom);
-            const bool onBar = g_fsVisible && PtInRect(&fl.bar, p);
-            fsMouseDown(h, p);
-            if (!onBar) videoClickPause();   // clic sobre el video: pausa / reanuda
-            return 0;
-        }
+        if (g_fullscreen) { fsMouseDown(h, p); return 0; }
         if (expandBtnVisible()) {   // boton "ampliar" sobre el video
             const RECT er = expandBtnRect();
             if (PtInRect(&er, p)) { toggleFullscreen(); return 0; }
@@ -7836,10 +7892,6 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         int cb = capButtonAt(p.x, p.y, cr.right);
         if (cb >= 0) { g_capDown = cb; SetCapture(h); return 0; }
         if (g_cover && PtInRect(&g_coverRect, p)) { hideCoverTip(); showCoverWin(); return 0; }   // clic en la portada: se muestra en grande
-        if (g_hasVideo && !closedPanel && PtInRect(&g_videoRect, p) && !(g_listFloat && PtInRect(&g_panelRect, p))) {
-            videoClickPause();   // clic sobre el video: pausa / reanuda
-            return 0;
-        }
         if (PtInRect(&g_waveRect, p) && g_state != ST_STOPPED && !g_live) {
             g_dragging = true;
             SetCapture(h);
@@ -7878,7 +7930,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     case WM_MOUSELEAVE:
         hideCoverTip();
-        if (g_fullscreen) { if (g_fsHot || g_fsVolHover || g_fsSpdHover) { g_fsHot = 0; g_fsVolHover = false; g_fsSpdHover = false; fsInvalidateBar(); } return 0; }
+        if (g_fullscreen) { if (g_fsHot || g_fsVolHover || g_fsSpdHover) { g_fsHot = 0; g_fsVolHover = false; g_fsSpdHover = false; g_fsVolOff = false; g_fsSpdOff = false; fsInvalidateBar(); } return 0; }
         if (g_expHot) { g_expHot = false; const RECT er = expandBtnRect(); InvalidateRect(h, &er, FALSE); }
         if (g_capHot != -1) { g_capHot = -1; RECT cap = { 0, 0, 4000, CAP_H }; InvalidateRect(h, &cap, FALSE); }
         return 0;

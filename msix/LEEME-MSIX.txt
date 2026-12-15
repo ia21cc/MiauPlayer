@@ -34,8 +34,11 @@ Contenido de esta carpeta
 3) PARTNER CENTER
    - Producto > Iniciar envio > Paquetes: arrastra el .msix que creo empaquetar.bat.
    - Politica de privacidad: sube PRIVACY.md a tu GitHub y pega la direccion (carpeta del GitHub).
-   - Logotipo de la tienda (caja 1:1): sube un PNG cuadrado de 1080x1080 del original del logo
-     (los iconos de este paquete salen de un .ico de 256 px y se verian borrosos en tamano grande).
+   - Iconos de la tienda: en Partner Center > Ficha de Store > Logotipos de la Store, sube
+     Store-logos\icono-tienda-300x300.png como "Icono de baldosa de la aplicacion (1:1, 300x300)". Asi el icono ocupa
+     casi todo el cuadro y se ve del mismo tamano que el de otras apps (si no lo subes, la Store usa el del paquete).
+     La "caja 1:1" de 1080x1080 conviene subirla desde el original del logo en alta resolucion: los iconos de este paquete
+     salen de un .ico de 256 px y se veria borrosa en tamano grande.
 
 Notas del paquete
    - Version del paquete: 4 numeros (el Store lo pide), siempre mayor que la ultima publicada. En cada actualizacion sube la
