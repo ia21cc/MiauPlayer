@@ -1,5 +1,23 @@
 # Cambios
 
+## 2.1
+
+- Ventana principal mas compacta: el tiempo y el estado, el volumen y la ganancia van en una sola fila. Si el tema tiene portada, se mantienen las dos filas junto a ella.
+- El ecualizador ya no ocupa sitio todo el tiempo: aparece al pulsar el nuevo boton EQ (junto al de captura de fotograma) y se oculta con otro clic. Su ajuste sigue aplicandose aunque este oculto.
+- El limitador suave se quito de la ventana principal y ahora se activa o desactiva en Configuracion > Limitador suave (Desactivado / Activado). La eleccion se recuerda.
+- Pantalla completa: el volumen ahora abre un panel flotante encima del parlante (igual que el de velocidad), con el porcentaje, en lugar de desplazar la barra de tiempo. La duracion total ya no se oculta al tocar el volumen.
+- Botones con bordes neon mas vivos y diseño de iconos renovado (camara, carpeta, engranaje, nube, informacion y boton EQ), boton de reproducir circular con aro cian -> azul -> magenta, separadores finos en la franja y margenes laterales de 10 px. Los colores de fondo de la aplicacion se mantienen como en la 2.0.
+- Forma de onda rediseñada: cuerpo con degradado cian -> azul -> violeta -> rosa a lo largo de la pista, lo ya reproducido atenuado y cabezal blanco con halo. El borde (envolvente de picos) cambia segun el nivel que llega a la salida: verde normal (por debajo de -6 dBFS), naranja elevado (hasta -1 dBFS) y rojo critico o saturado.
+- Portada mas grande (108 px) con borde neon degradado. El volumen se muestra solo con el icono del parlante (boton circular) y su deslizador, con relleno degradado cian -> violeta -> magenta y perilla algo mayor, mide como maximo 170 px aunque la ventana crezca.
+- El icono de sol / luna (modo claro / oscuro de las listas) se redibujo con degradado y una estrella, y es algo mas grande. La barra flotante de ganancia se abre centrada justo debajo del valor en dB.
+- Ganancia a la izquierda y volumen a la derecha en la fila de controles. El boton de velocidad es un 30 % mas pequeño (su panel mide lo mismo).
+- Al pasar el mouse sobre la portada aparece, a su derecha, un cuadro con artista, titulo y album; el clic sigue ampliando la portada.
+- Al ocultar el ecualizador con el boton EQ, la ventana recupera la altura que tenia antes de abrirlo.
+- Clic derecho sobre el video: menu con "Mostrar / Ocultar lista de reproduccion" (la lista flotante sobre el video) e "Informacion de la pista" (de la pista que suena). En pantalla completa no aparece.
+- La lista flotante sobre el video lleva una "x" en el extremo derecho de su barra para cerrarla; en modo audio no aparece.
+- Video mas fluido, sobre todo en Full HD, ventana maximizada o pantalla completa: temporizador de 1 ms, el cuadro se escala antes de esperar su turno, se pinta sin bitmap intermedio y cada cuadro solo repinta la zona del video. Al volver de minimizado se repintan todos los controles.
+- Los avisos de MiauGain y de captura, cuando no hay portada, se muestran junto a "Pico" (o tras el tiempo si el medidor de pico esta activo).
+
 ## 2.0.1
 
 - ReplayGain ahora viene desactivado por defecto en las instalaciones nuevas (antes venia en modo Pista). Quien ya eligio una opcion en el menu del engranaje conserva la suya; quien nunca la toco pasa a Desactivado. Se puede activar en Configuracion > ReplayGain > Pista o Album.

@@ -18,7 +18,7 @@ Interfaz en espanol, ingles y portugues. Sin cuentas, sin anuncios, sin telemetr
 - **Audio fiel al archivo.** Reproduce a la frecuencia original, sin remuestrear, y entrega el sonido en coma flotante de 32 bits (un archivo de 16 o 24 bits cabe exacto). A volumen 100 %, ganancia 0 dB y ecualizador plano, la senal pasa intacta.
 - **Forma de onda.** Muestra toda la pista y permite saltar a cualquier punto con un clic.
 - **Volumen y ganancia.** El volumen y la ganancia (de -12 a +10 dB) se ajustan con la rueda del mouse o haciendo clic en una marca; la rueda hacia arriba sube.
-- **Ecualizador de 3 bandas** (graves, medios, agudos) y **limitador suave** opcional, con indicador de pico.
+- **Ecualizador de 3 bandas** (graves, medios, agudos) (se abre con el boton EQ) y **limitador suave** opcional (en Configuracion), con indicador de pico.
 - **Velocidad** de reproduccion sin cambiar el tono.
 - **Playlists.** Guarda, importa y exporta listas, y reordena las pistas arrastrando, tanto en la lista actual como en las guardadas.
 - **Menu de cada pista** (clic derecho): reproducir, abrir la ubicacion del archivo, ver su informacion (tipo, bitrate, frecuencia y profundidad de bits) y quitarla.

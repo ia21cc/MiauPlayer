@@ -365,6 +365,24 @@ static const TrEntry kTr[] = {
     { L"Limitador suave",
       L"Soft limiter",
       L"Limitador suave" },
+    { L"Ecualizador",
+      L"Equalizer",
+      L"Equalizador" },
+    { L"Mostrar u ocultar el ecualizador",
+      L"Show or hide the equalizer",
+      L"Mostrar ou ocultar o equalizador" },
+    { L"Cerrar la lista",
+      L"Close the list",
+      L"Fechar a lista" },
+    { L"Mostrar lista de reproducci\u00f3n",
+      L"Show playlist",
+      L"Mostrar lista de reprodu\u00e7\u00e3o" },
+    { L"Ocultar lista de reproducci\u00f3n",
+      L"Hide playlist",
+      L"Ocultar lista de reprodu\u00e7\u00e3o" },
+    { L"Activado",
+      L"On",
+      L"Ativado" },
     { L"Capturar fotograma",
       L"Capture frame",
       L"Capturar quadro" },
@@ -1029,7 +1047,7 @@ enum {
     ID_OPEN = 100, ID_FOLDER, ID_PREV, ID_PLAY, ID_STOP, ID_NEXT, ID_RESET,
     ID_GAIN, ID_BASS, ID_MID, ID_TREBLE, ID_LIMIT, ID_LIST,
     ID_TIME, ID_GAINTXT, ID_PEAKTXT, ID_EQTXT0, ID_EQTXT1, ID_EQTXT2,
-    ID_VOL, ID_VOLTXT, ID_MUTE, ID_PEAKON, ID_LISTBTN, ID_OUTBTN, ID_SPEED, ID_SPDRESET, ID_SPD, ID_PLLIST, ID_PLSAVE, ID_PLIMP, ID_PLEXP, ID_PLNEW, ID_ABOUT, ID_NETURL, ID_SNAP, ID_SNAPDIR, ID_SNAPOPT, ID_PLMORE, ID_PLCOL, ID_PLEND, ID_GAINLOCK, ID_GAINPILL, ID_EQV0, ID_EQV1, ID_EQV2, ID_VOLVAL, ID_GAINLBL
+    ID_VOL, ID_VOLTXT, ID_MUTE, ID_PEAKON, ID_LISTBTN, ID_OUTBTN, ID_SPEED, ID_SPDRESET, ID_SPD, ID_PLLIST, ID_PLSAVE, ID_PLIMP, ID_PLEXP, ID_PLNEW, ID_ABOUT, ID_NETURL, ID_SNAP, ID_SNAPDIR, ID_SNAPOPT, ID_PLMORE, ID_PLCOL, ID_PLEND, ID_GAINLOCK, ID_GAINPILL, ID_EQV0, ID_EQV1, ID_EQV2, ID_VOLVAL, ID_GAINLBL, ID_EQBTN
 };
 static const int OUT_RATE = 48000;   // solo para el modo de respaldo y los videos sin audio
 #ifndef WAVE_FORMAT_IEEE_FLOAT
@@ -1046,6 +1064,7 @@ static bool g_gainLocked = false;              // (sin uso: el candado se quito;
 static Gdiplus::Bitmap* g_cover = nullptr;      // portada del tema actual (cuadrada, 128 px) o null
 static RECT g_coverRect = { 0, 0, 0, 0 };
 static std::wstring g_metaText;                 // "Artista - Titulo" del tema actual
+static std::wstring g_metaArtist, g_metaTitle, g_metaAlbum;   // por separado, para el cuadro que aparece sobre la portada
 static std::atomic<int> g_metaGen(0);
 static float g_marqPos = 0.f; static int g_marqTextW = 0, g_marqAreaW = 0;   // rotulo desplazable de la barra cuando la lista esta oculta
 static bool g_spdOpen = false;                 // panel de velocidad abierto
@@ -1080,6 +1099,8 @@ static POINT g_fsLastPos = { -1, -1 };
 static int g_fsDrag = 0;        // 1 = arrastrando la barra de tiempo, 2 = arrastrando el volumen, 3 = arrastrando la velocidad
 static int g_fsHot = 0;         // 1 play, 2 barra, 3 volumen, 4 salir, 5 deslizador de volumen, 6 captura, 7 velocidad
 static bool g_fsVolHover = false;
+static bool g_eqOpen = false;   // ecualizador visible (boton EQ); arranca oculto
+static int g_eqBefore = 0, g_eqAfter = 0;   // alto de la ventana antes / despues de abrir el EQ (para devolverla a su tamano)
 static bool g_fsSpdHover = false;   // panel de velocidad abierto (el mouse esta sobre el icono o sobre el panel)
 static const DWORD kFsHideMs = 3000;
 static std::wstring g_toast;          // aviso breve sobre el video (pantalla completa)
@@ -1129,6 +1150,7 @@ static const double SEC_PER_PEAK = (double)PEAK_BLOCK / WAVE_RATE;
 static const float WAVE_REF = 0.70f;   // fraccion de la altura que ocupa un pico de 0 dBFS con ganancia 0 dB
 static CRITICAL_SECTION g_waveCS;
 static std::vector<float> g_peaks;
+static std::vector<float> g_rms;         // nivel medio (RMS) por bloque, en paralelo a g_peaks
 static std::atomic<int> g_waveGen(0);
 static std::atomic<bool> g_waveDone(false);
 
@@ -1139,23 +1161,31 @@ static DWORD WINAPI waveThread(LPVOID p) {
     {
         Decoder dec;
         if (dec.open(utf8(job->path), WAVE_RATE, 1)) {
-            std::vector<float> buf, local;
+            std::vector<float> buf, local, localR;
             float mx = 0; int cnt = 0;
+            double sq = 0;
+            auto closeBlock = [&]() {
+                local.push_back(mx);
+                localR.push_back((float)sqrt(sq / (cnt > 0 ? (double)cnt : 1.0)));
+                mx = 0; sq = 0; cnt = 0;
+            };
             bool alive = true;
             while (alive && g_waveGen == job->gen) {
                 buf.clear();
                 if (!dec.more(buf)) alive = false;
-                local.clear();
+                local.clear(); localR.clear();
                 for (float v : buf) {
                     float a = fabsf(v);
                     if (a > mx) mx = a;
-                    if (++cnt >= PEAK_BLOCK) { local.push_back(mx); mx = 0; cnt = 0; }
+                    sq += (double)v * v;
+                    if (++cnt >= PEAK_BLOCK) closeBlock();
                 }
-                if (!alive && cnt > 0) local.push_back(mx);
+                if (!alive && cnt > 0) closeBlock();
                 if (!local.empty()) {
                     Lock l(&g_waveCS);
                     if (g_waveGen != job->gen) break;
                     g_peaks.insert(g_peaks.end(), local.begin(), local.end());
+                    g_rms.insert(g_rms.end(), localR.begin(), localR.end());
                 }
             }
             if (g_waveGen == job->gen) {
@@ -1178,6 +1208,7 @@ static void startWave(const std::wstring& path) {
     {
         Lock l(&g_waveCS);
         g_peaks.clear();
+        g_rms.clear();
         g_waveDone = false;
     }
     WaveJob* j = new WaveJob{ path, gen };
@@ -1698,6 +1729,22 @@ static DWORD WINAPI videoThread(LPVOID pp) {
                 if (pts < target - 0.03) { av_frame_unref(frm); continue; }
                 target = -1;
             }
+            if (!g_live && clockNow() - pts > 0.25) { av_frame_unref(frm); continue; }   // muy atrasado: saltar
+            if (g_stop || gen != g_gen) { av_frame_unref(frm); continue; }
+            int aw = g_vidAreaW.load(), ah = g_vidAreaH.load();
+            if (aw < 16 || ah < 16) { av_frame_unref(frm); continue; }
+            AVRational sar = av_guess_sample_aspect_ratio(fmt, st, frm);
+            double dar = (double)frm->width / frm->height * (sar.num > 0 && sar.den > 0 ? (double)sar.num / sar.den : 1.0);
+            int dw = aw, dh = (int)(aw / dar + 0.5);
+            if (dh > ah) { dh = ah; dw = (int)(ah * dar + 0.5); }
+            dw = std::max(2, dw & ~1); dh = std::max(2, dh & ~1);
+            sws = sws_getCachedContext(sws, frm->width, frm->height, (AVPixelFormat)frm->format, dw, dh,
+                                       AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr);
+            if (sws) {
+                dst.resize((size_t)dw * dh * 4 + 256);   // relleno: swscale escribe de 16 en 16 pixeles y se pasa del final si el ancho no es multiplo de 16
+                uint8_t* dp[1] = { dst.data() };
+                int ds[1] = { dw * 4 };
+                sws_scale(sws, frm->data, frm->linesize, 0, frm->height, dp, ds);
             // esperar el momento de mostrar el cuadro
             bool abort = false;
             if (!g_live) for (;;) {   // en vivo no se espera: cada cuadro se muestra en cuanto llega
@@ -1708,27 +1755,11 @@ static DWORD WINAPI videoThread(LPVOID pp) {
             }
             if (g_stop || gen != g_gen) abort = true;
             if (abort) { av_frame_unref(frm); continue; }
-            if (!g_live && clockNow() - pts > 0.25) { av_frame_unref(frm); continue; }   // muy atrasado: saltar
-
-            int aw = g_vidAreaW.load(), ah = g_vidAreaH.load();
-            if (aw < 16 || ah < 16) { av_frame_unref(frm); continue; }
-            AVRational sar = av_guess_sample_aspect_ratio(fmt, st, frm);
-            double dar = (double)frm->width / frm->height * (sar.num > 0 && sar.den > 0 ? (double)sar.num / sar.den : 1.0);
-            int dw = aw, dh = (int)(aw / dar + 0.5);
-            if (dh > ah) { dh = ah; dw = (int)(ah * dar + 0.5); }
-            dw = std::max(2, dw & ~1); dh = std::max(2, dh & ~1);
             {   // guarda este cuadro para poder reescalarlo (pausa, pantalla completa, cambio de tamano) o capturarlo
                 Lock l(&g_vidCS);
                 if (!g_lastFrame) g_lastFrame = av_frame_alloc();
                 if (g_lastFrame) { av_frame_unref(g_lastFrame); av_frame_ref(g_lastFrame, frm); g_lastDar = dar; }
             }
-            sws = sws_getCachedContext(sws, frm->width, frm->height, (AVPixelFormat)frm->format, dw, dh,
-                                       AV_PIX_FMT_BGRA, SWS_BILINEAR, nullptr, nullptr, nullptr);
-            if (sws) {
-                dst.resize((size_t)dw * dh * 4 + 256);   // relleno: swscale escribe de 16 en 16 pixeles y se pasa del final si el ancho no es multiplo de 16
-                uint8_t* dp[1] = { dst.data() };
-                int ds[1] = { dw * 4 };
-                sws_scale(sws, frm->data, frm->linesize, 0, frm->height, dp, ds);
                 {
                     Lock l(&g_vidCS);
                     g_vidPix.swap(dst);
@@ -1845,7 +1876,7 @@ static void prefetchNext(int i) {
 
 // ---- autor/titulo y portada del tema actual (se leen en un hilo aparte para no frenar el inicio de la pista)
 struct MetaJob { int gen; std::wstring path; };
-struct MetaRes { int gen; std::wstring text; Gdiplus::Bitmap* cover; };
+struct MetaRes { int gen; std::wstring text; Gdiplus::Bitmap* cover; std::wstring artist, title, album; };
 static std::wstring nameNoExt(const std::wstring& path) {
     std::wstring n = baseName(path);
     const size_t d = n.find_last_of(L'.');
@@ -1868,6 +1899,7 @@ static DWORD WINAPI metaThread(LPVOID pv) {
             if (artist.empty()) artist = tag("author");
             const std::wstring title = tag("title");
             if (!title.empty()) r->text = artist.empty() ? title : artist + L" - " + title;
+            r->artist = artist; r->title = title; r->album = tag("album");
             for (unsigned i = 0; i < fmt->nb_streams && !r->cover; i++) {
                 AVStream* st = fmt->streams[i];
                 if (!(st->disposition & AV_DISPOSITION_ATTACHED_PIC) || st->attached_pic.size <= 0) continue;
@@ -1901,11 +1933,13 @@ static void startMeta(const std::wstring& path, bool live) {
     const int gen = ++g_metaGen;
     if (live) {   // emisoras / red: sin etiquetas, se muestra la direccion
         g_metaText = path;
+        g_metaArtist.clear(); g_metaAlbum.clear(); g_metaTitle = path;
         delete g_cover; g_cover = nullptr;
         g_marqPos = 0.f;
         return;
     }
     g_metaText = nameNoExt(path);   // provisional hasta que lleguen las etiquetas
+    g_metaArtist.clear(); g_metaAlbum.clear(); g_metaTitle = g_metaText;
     g_marqPos = 0.f;
     HANDLE h = CreateThread(nullptr, 0, metaThread, new MetaJob{ gen, path }, 0, nullptr);
     if (h) { SetThreadPriority(h, THREAD_PRIORITY_BELOW_NORMAL); CloseHandle(h); }
@@ -1948,7 +1982,7 @@ static void playIndex(int i, double start = 0) {
     g_status.clear();
     SendMessage(g_list, LB_SETCURSEL, i, 0);
     g_live = isUrl(g_playlist[i]);
-    if (g_live) { ++g_waveGen; { Lock l(&g_waveCS); g_peaks.clear(); g_waveDone = true; } }
+    if (g_live) { ++g_waveGen; { Lock l(&g_waveCS); g_peaks.clear(); g_rms.clear(); g_waveDone = true; } }
     else startWave(g_playlist[i]);
     g_tailSkipAt = 0; g_tailGen = -1; g_silFadeOutAt = 0; g_silFadeInNext = 0;
     if (start <= 0.05 && g_silOn.load() && !g_live) {   // MiauSilence: inicio con 10 s o mas de silencio
@@ -2154,7 +2188,7 @@ static COLORREF plDiv()  { return g_plDark ? RGB(40, 43, 52) : RGB(205, 209, 215
 
 static const int CAP_H = 40;       // alto de la barra de titulo
 static const int BAND_H = 54;      // alto de la franja de botones
-static const int MARGIN = 14;
+static const int MARGIN = 10;
 static const int CAP_BTN_W = 46;
 
 static HFONT g_font = nullptr, g_fontBold = nullptr;
@@ -2190,7 +2224,7 @@ static void fillRect(HDC dc, const RECT& r, COLORREF c) {
     DeleteObject(b);
 }
 
-enum { ICO_FILE, ICO_FOLDER, ICO_PREV, ICO_NEXT, ICO_STOP, ICO_PLAY, ICO_LIST, ICO_SPK, ICO_PAUSE, ICO_SAVE, ICO_IMPORT, ICO_EXPORT, ICO_INFO, ICO_CLOUD, ICO_FSEXIT, ICO_FSENTER, ICO_CAMERA, ICO_GEAR, ICO_NEWLIST, ICO_MORE, ICO_CHEVD, ICO_CHEVU, ICO_HEAD, ICO_SPKMUTE, ICO_LOCK, ICO_UNLOCK, ICO_MOON, ICO_SUN, ICO_SPEED };
+enum { ICO_FILE, ICO_FOLDER, ICO_PREV, ICO_NEXT, ICO_STOP, ICO_PLAY, ICO_LIST, ICO_SPK, ICO_PAUSE, ICO_SAVE, ICO_IMPORT, ICO_EXPORT, ICO_INFO, ICO_CLOUD, ICO_FSEXIT, ICO_FSENTER, ICO_CAMERA, ICO_GEAR, ICO_NEWLIST, ICO_MORE, ICO_CHEVD, ICO_CHEVU, ICO_HEAD, ICO_SPKMUTE, ICO_LOCK, ICO_UNLOCK, ICO_MOON, ICO_SUN, ICO_SPEED, ICO_NOTE, ICO_XMARK };
 
 static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF col) {
     SolidBrush b(Col(col));
@@ -2382,13 +2416,36 @@ static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF 
         g.DrawLines(&tp, ch, 3);
         break;
     }
-    case ICO_MOON: {   // luna creciente (activar modo oscuro)
+    case ICO_MOON: {   // luna creciente con degradado indigo -> violeta y una estrella (activar modo oscuro)
         GraphicsPath o, i;
-        o.AddEllipse(x + s * 0.14f, y + s * 0.14f, s * 0.72f, s * 0.72f);
-        i.AddEllipse(x + s * 0.36f, y + s * 0.04f, s * 0.66f, s * 0.66f);
+        o.AddEllipse(x + s * 0.10f, y + s * 0.12f, s * 0.74f, s * 0.74f);
+        i.AddEllipse(x + s * 0.34f, y + s * 0.00f, s * 0.70f, s * 0.70f);
         Gdiplus::Region rg(&o);
         rg.Exclude(&i);
-        g.FillRegion(&b, &rg);
+        Gdiplus::LinearGradientBrush mg(PointF(x, y + s), PointF(x + s * 0.8f, y), Gdiplus::Color(255, 67, 56, 202), Gdiplus::Color(255, 167, 139, 250));
+        g.FillRegion(&mg, &rg);
+        // estrella de cuatro puntas (dorada)
+        const float sx = x + s * 0.74f, sy = y + s * 0.62f, sr = s * 0.17f, sk = s * 0.05f;
+        Gdiplus::PointF st[8] = { { sx, sy - sr }, { sx + sk, sy - sk }, { sx + sr, sy }, { sx + sk, sy + sk }, { sx, sy + sr }, { sx - sk, sy + sk }, { sx - sr, sy }, { sx - sk, sy - sk } };
+        SolidBrush gb(Gdiplus::Color(255, 251, 191, 36));
+        g.FillPolygon(&gb, st, 8);
+        break;
+    }
+    case ICO_XMARK: {   // cruz para cerrar
+        Pen xp(Col(col), s * 0.11f);
+        xp.SetStartCap(Gdiplus::LineCapRound); xp.SetEndCap(Gdiplus::LineCapRound);
+        g.DrawLine(&xp, x + s * 0.24f, y + s * 0.24f, x + s * 0.76f, y + s * 0.76f);
+        g.DrawLine(&xp, x + s * 0.76f, y + s * 0.24f, x + s * 0.24f, y + s * 0.76f);
+        break;
+    }
+    case ICO_NOTE: {   // nota musical doble (corcheas unidas)
+        g.FillEllipse(&b, x + s * 0.10f, y + s * 0.64f, s * 0.34f, s * 0.26f);
+        g.FillEllipse(&b, x + s * 0.54f, y + s * 0.56f, s * 0.34f, s * 0.26f);
+        Pen np(Col(col), s * 0.085f);
+        g.DrawLine(&np, x + s * 0.42f, y + s * 0.76f, x + s * 0.42f, y + s * 0.22f);
+        g.DrawLine(&np, x + s * 0.86f, y + s * 0.68f, x + s * 0.86f, y + s * 0.14f);
+        Gdiplus::PointF beam[4] = { { x + s * 0.40f, y + s * 0.20f }, { x + s * 0.88f, y + s * 0.10f }, { x + s * 0.88f, y + s * 0.28f }, { x + s * 0.40f, y + s * 0.38f } };
+        g.FillPolygon(&b, beam, 4);
         break;
     }
     case ICO_SUN: {   // sol (volver al modo claro)
@@ -2465,6 +2522,7 @@ static void drawIcon(Graphics& g, int kind, float x, float y, float s, COLORREF 
 
 // ------------------------------------------------------------ botones (dibujados a medida)
 // ------------------------------------------------------------ apariencia: franja metalica oscura y botones "neon"
+static int g_sepA = 0, g_sepB = 0;   // separadores finos entre grupos de botones de la franja
 static int g_tbFreeX0 = 0, g_tbFreeX1 = 0;   // hueco libre de la franja (aqui se dibujan las pistas de circuito)
 
 static COLORREF lerpC(COLORREF a, COLORREF b, float t) {
@@ -2511,44 +2569,52 @@ static void paintCircuits(HDC dc, int bandTop) {
     g.Flush();
 }
 
+// franja de botones: degradado horizontal azul marino -> violeta, pintado como un solo objeto (no fila por fila)
+static void bandBrushFill(Graphics& g, float x, float y, float w, float h, float winW) {
+    Gdiplus::LinearGradientBrush lb(PointF(0.f, 0.f), PointF(std::max(2.f, winW), 0.f), Gdiplus::Color(255, 30, 40, 71), Gdiplus::Color(255, 53, 28, 80));
+    const Gdiplus::Color cs[3] = { Gdiplus::Color(255, 30, 40, 71), Gdiplus::Color(255, 33, 22, 63), Gdiplus::Color(255, 53, 28, 80) };
+    const Gdiplus::REAL ps[3] = { 0.f, 0.5f, 1.f };
+    lb.SetInterpolationColors(cs, ps, 3);
+    g.FillRectangle(&lb, x, y, w, h);
+}
+static void fillBandBg(HDC dc, const DRAWITEMSTRUCT* di, RECT r) {   // fondo de un boton de la franja: la misma franja de color
+    POINT pt = { 0, 0 };
+    MapWindowPoints(di->hwndItem, g_hwnd, &pt, 1);
+    for (int yy = r.top; yy < r.bottom; yy++) {
+        RECT row = { r.left, yy, r.right, yy + 1 };
+        fillRect(dc, row, bandColorAt(pt.y + yy - CAP_H));
+    }
+}
 struct Neon { COLORREF t1, t2, b1, b2, icon, text; };   // borde: mitad de arriba t1->t2, mitad de abajo b1->b2
 static bool neonFor(int id, Neon& n) {
     const COLORREF txtLilac = RGB(206, 200, 240), txtWhite = RGB(234, 234, 242);
     switch (id) {
-    case ID_OPEN:     n = { RGB(80, 205, 225), RGB(190, 140, 225), RGB(110, 195, 220), RGB(205, 150, 210), RGB(60, 205, 230), txtLilac }; return true;
-    case ID_FOLDER:   n = { RGB(80, 205, 225), RGB(195, 140, 220), RGB(110, 195, 220), RGB(210, 150, 205), RGB(172, 156, 242), txtLilac }; return true;
-    case ID_PREV:     n = { RGB(50, 205, 195), RGB(150, 60, 205), RGB(210, 60, 195), RGB(60, 195, 220), RGB(165, 112, 238), txtLilac }; return true;
+    case ID_OPEN:     n = { RGB(3, 222, 253), RGB(70, 150, 250), RGB(30, 200, 240), RGB(120, 120, 245), RGB(60, 225, 255), txtLilac }; return true;
+    case ID_FOLDER:   n = { RGB(160, 130, 250), RGB(201, 68, 236), RGB(150, 110, 245), RGB(215, 70, 225), RGB(204, 170, 255), txtLilac }; return true;
+    case ID_PREV:     n = { RGB(0, 243, 255), RGB(150, 80, 235), RGB(0, 225, 245), RGB(170, 70, 230), RGB(227, 235, 255), txtLilac }; return true;
     case ID_PLAY:     n = { RGB(60, 215, 195), RGB(130, 60, 215), RGB(195, 60, 195), RGB(60, 190, 220), RGB(172, 122, 248), txtLilac }; return true;
-    case ID_STOP:     n = { RGB(75, 195, 215), RGB(155, 100, 190), RGB(60, 135, 180), RGB(125, 70, 165), RGB(238, 78, 78), txtLilac }; return true;
-    case ID_NEXT:     n = { RGB(60, 125, 195), RGB(155, 70, 175), RGB(115, 175, 220), RGB(195, 85, 205), RGB(192, 124, 238), txtLilac }; return true;
-    case ID_SPEED:    n = { RGB(232, 176, 190), RGB(190, 230, 220), RGB(232, 176, 190), RGB(190, 230, 220), txtWhite, txtWhite }; return true;
+    case ID_STOP:     n = { RGB(117, 145, 220), RGB(150, 110, 210), RGB(95, 120, 200), RGB(135, 95, 190), RGB(224, 236, 255), txtLilac }; return true;
+    case ID_NEXT:     n = { RGB(120, 95, 240), RGB(237, 55, 246), RGB(140, 90, 240), RGB(240, 60, 235), RGB(228, 193, 255), txtLilac }; return true;
+    case ID_SPEED:    n = { RGB(2, 239, 255), RGB(180, 90, 240), RGB(2, 225, 245), RGB(200, 80, 235), txtWhite, txtWhite }; return true;
     case ID_LISTBTN:  n = { RGB(100, 190, 220), RGB(180, 120, 230), RGB(135, 155, 220), RGB(205, 112, 220), RGB(166, 154, 244), txtLilac }; return true;
-    case ID_OUTBTN:   n = { RGB(115, 145, 190), RGB(200, 190, 230), RGB(85, 105, 145), RGB(155, 145, 195), RGB(172, 142, 238), txtLilac }; return true;
+    case ID_OUTBTN:   n = { RGB(30, 187, 250), RGB(160, 100, 245), RGB(40, 170, 240), RGB(175, 95, 240), RGB(199, 171, 255), txtLilac }; return true;
     case ID_GAINPILL: n = { RGB(190, 72, 205), RGB(228, 118, 232), RGB(205, 90, 215), RGB(235, 130, 235), txtWhite, txtWhite }; return true;
     case ID_RESET:    n = { RGB(190, 72, 205), RGB(228, 118, 232), RGB(205, 90, 215), RGB(235, 130, 235), txtWhite, txtWhite }; return true;
     case ID_EQV0: case ID_EQV1: case ID_EQV2: n = { RGB(150, 96, 215), RGB(205, 120, 225), RGB(165, 100, 215), RGB(215, 130, 225), txtWhite, txtWhite }; return true;
     case ID_SPDRESET: n = { RGB(190, 72, 205), RGB(228, 118, 232), RGB(205, 90, 215), RGB(235, 130, 235), txtWhite, txtWhite }; return true;
-    case ID_SNAP:     n = { RGB(36, 190, 178), RGB(36, 190, 178), RGB(30, 175, 165), RGB(30, 175, 165), RGB(48, 205, 192), txtWhite }; return true;
-    case ID_SNAPDIR:  n = { RGB(20, 215, 200), RGB(20, 215, 200), RGB(16, 195, 182), RGB(16, 195, 182), RGB(8, 215, 200), txtWhite }; return true;
-    case ID_SNAPOPT:  n = { RGB(198, 92, 215), RGB(176, 96, 215), RGB(176, 90, 205), RGB(200, 110, 215), RGB(205, 105, 225), txtWhite }; return true;
-    case ID_NETURL:   n = { RGB(214, 150, 232), RGB(196, 130, 232), RGB(200, 125, 225), RGB(220, 150, 232), RGB(222, 150, 240), txtWhite }; return true;
-    case ID_ABOUT:    n = { RGB(70, 100, 235), RGB(100, 120, 240), RGB(60, 90, 220), RGB(90, 110, 235), RGB(100, 130, 248), txtWhite }; return true;
+    case ID_SNAP:     n = { RGB(22, 197, 252), RGB(22, 197, 252), RGB(18, 180, 240), RGB(18, 180, 240), RGB(0, 255, 255), txtWhite }; return true;
+    case ID_SNAPDIR:  n = { RGB(20, 217, 248), RGB(20, 217, 248), RGB(16, 195, 232), RGB(16, 195, 232), RGB(0, 252, 255), txtWhite }; return true;
+    case ID_SNAPOPT:  n = { RGB(168, 69, 237), RGB(211, 48, 248), RGB(150, 60, 225), RGB(195, 50, 240), RGB(211, 48, 248), txtWhite }; return true;
+    case ID_NETURL:   n = { RGB(168, 78, 235), RGB(197, 49, 241), RGB(150, 70, 225), RGB(185, 55, 235), RGB(197, 49, 241), txtWhite }; return true;
+    case ID_ABOUT:    n = { RGB(55, 133, 244), RGB(41, 147, 250), RGB(50, 120, 235), RGB(40, 135, 245), RGB(41, 147, 250), txtWhite }; return true;
     }
     return false;
 }
 
 static void drawNeon(HDC dc, const DRAWITEMSTRUCT* di, RECT r, int icon, bool iconOnly, const wchar_t* txt, bool down, bool hot, bool toolbar, const Neon& n) {
     // fondo: el mismo degradado de la franja (o el fondo de la ventana)
-    if (toolbar) {
-        POINT pt = { 0, 0 };
-        MapWindowPoints(di->hwndItem, g_hwnd, &pt, 1);
-        for (int yy = r.top; yy < r.bottom; yy++) {
-            RECT row = { r.left, yy, r.right, yy + 1 };
-            fillRect(dc, row, bandColorAt(pt.y + yy - CAP_H));
-        }
-    } else {
-        fillRect(dc, r, C_BG);
-    }
+    if (toolbar) fillBandBg(dc, di, r);
+    else fillRect(dc, r, C_BG);
     const float inset = (r.bottom - r.top) <= 32 ? 2.5f : 3.5f;
     const float x = r.left + inset, y = r.top + inset + (down ? 1.f : 0.f);
     const float w = (float)(r.right - r.left) - 2 * inset, h = (float)(r.bottom - r.top) - 2 * inset;
@@ -2603,11 +2669,44 @@ static Gdiplus::Color hdrColAt(float t) {   // degradado de la barra: celeste ->
     const int r0 = g_plDark ? 28 : 184, g0 = g_plDark ? 50 : 228, b0 = g_plDark ? 66 : 244, r1 = g_plDark ? 55 : 248, g1 = g_plDark ? 38 : 200, b1 = g_plDark ? 60 : 226;
     return Gdiplus::Color(255, (BYTE)(r0 + (r1 - r0) * t), (BYTE)(g0 + (g1 - g0) * t), (BYTE)(b0 + (b1 - b0) * t));
 }
+static void hdrSetStops(Gdiplus::LinearGradientBrush& b) { (void)b; }   // (la cabecera usa el degradado simple de hdrColAt)
 // rellena (px, py, pw, ph) con el degradado que va de gx a gx+gw (coordenadas de la ventana principal)
 static void hdrGradientFill(Graphics& g, float gx, float py, float gw, float ph, float px, float pw) {
     if (gw < 2.f) gw = 2.f;
     Gdiplus::LinearGradientBrush lb(PointF(gx, py), PointF(gx + gw, py), hdrColAt(0.f), hdrColAt(1.f));
+    hdrSetStops(lb);
     g.FillRectangle(&lb, px, py, pw, ph);
+}
+
+// boton de reproducir: circulo con aro degradado cian -> azul -> magenta y centro con brillo
+static void drawPlayRing(HDC dc, const DRAWITEMSTRUCT* di, RECT r, int icon, bool down, bool hot) {
+    fillBandBg(dc, di, r);
+    Graphics g(dc);
+    g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    const float W = (float)(r.right - r.left), H = (float)(r.bottom - r.top);
+    const float d = std::min(W, H) - 6.f;
+    const float x = r.left + (W - d) / 2.f, y = r.top + (H - d) / 2.f + (down ? 1.f : 0.f);
+    for (int i = 0; i < 3; i++) {   // halo
+        Pen gp(Gdiplus::Color((BYTE)((hot ? 52 : 30) - i * 8), 90, 190, 255), 9.f - i * 3.f);
+        g.DrawEllipse(&gp, x, y, d, d);
+    }
+    GraphicsPath cp;
+    cp.AddEllipse(x, y, d, d);
+    Gdiplus::PathGradientBrush pg(&cp);
+    pg.SetCenterColor(Gdiplus::Color(255, down ? 14 : 24, down ? 70 : 98, down ? 100 : 138));
+    const Gdiplus::Color sc1[1] = { Gdiplus::Color(255, 14, 20, 42) };
+    int nsc = 1;
+    pg.SetSurroundColors(sc1, &nsc);
+    g.FillEllipse(&pg, x, y, d, d);
+    Gdiplus::LinearGradientBrush rb(PointF(x, y), PointF(x + d, y + d), Gdiplus::Color(255, 0, 239, 255), Gdiplus::Color(255, 236, 60, 240));
+    const Gdiplus::Color cs[3] = { Gdiplus::Color(255, 0, 239, 255), Gdiplus::Color(255, 96, 120, 255), Gdiplus::Color(255, 236, 60, 240) };
+    const Gdiplus::REAL ps[3] = { 0.f, 0.5f, 1.f };
+    rb.SetInterpolationColors(cs, ps, 3);
+    Pen rp(&rb, hot ? 3.8f : 3.2f);
+    g.DrawEllipse(&rp, x + 1.6f, y + 1.6f, d - 3.2f, d - 3.2f);
+    const float is = d * 0.46f;
+    drawIcon(g, icon, x + (d - is) / 2.f + (icon == ICO_PLAY ? 1.5f : 0.f), y + (d - is) / 2.f, is, RGB(255, 255, 255));
+    g.Flush();
 }
 
 static void drawButton(const DRAWITEMSTRUCT* di) {
@@ -2648,8 +2747,8 @@ static void drawButton(const DRAWITEMSTRUCT* di) {
             Pen bpn(g_plDark ? Col(RGB(104, 124, 150), id == ID_PLCOL ? 150 : 70) : Col(RGB(88, 104, 124), 150), 1.f);
             g.DrawPath(&bpn, &bpth);
         }
-        const int ic = id == ID_PLEND ? ICO_LIST : id == ID_PLMORE ? ICO_MORE : id == ID_PLCOL ? (g_plDark ? ICO_SUN : ICO_MOON) : id == ID_PLNEW ? ICO_NEWLIST : id == ID_PLIMP ? ICO_IMPORT : id == ID_PLEXP ? ICO_EXPORT : ICO_SAVE;
-        const float is = 18.f;
+        const int ic = id == ID_PLEND ? ICO_XMARK : id == ID_PLMORE ? ICO_MORE : id == ID_PLCOL ? (g_plDark ? ICO_SUN : ICO_MOON) : id == ID_PLNEW ? ICO_NEWLIST : id == ID_PLIMP ? ICO_IMPORT : id == ID_PLEXP ? ICO_EXPORT : ICO_SAVE;
+        const float is = id == ID_PLCOL ? 22.f : 18.f;   // el icono de sol / luna es algo mas grande
         drawIcon(g, ic, x + (w - is) / 2, y + (h - is) / 2, is, id == ID_PLSAVE ? RGB(g_plDark ? 240 : 214, g_plDark ? 84 : 48, g_plDark ? 96 : 60) : g_plDark ? RGB(238, 240, 248) : RGB(58, 63, 71));
         g.Flush();
         return;
@@ -2661,22 +2760,47 @@ static void drawButton(const DRAWITEMSTRUCT* di) {
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         {
             GraphicsPath hp;
-            rrPath(hp, x + 1.5f, y + 1.5f, w - 3.f, h - 3.f, 8.f);
-            SolidBrush hb(Col(RGB(255, 255, 255), down ? 46 : hot ? 30 : 10));
-            g.FillPath(&hb, &hp);
-            if (id == ID_MUTE) {   // borde para que se note que es un boton
-                Pen bp(Col(hot ? RGB(200, 206, 216) : RGB(128, 136, 150)), 1.4f);
+            if (id == ID_MUTE) hp.AddEllipse(x + 1.5f, y + 1.5f, w - 3.f, h - 3.f);   // silencio: circulo
+            else rrPath(hp, x + 1.5f, y + 1.5f, w - 3.f, h - 3.f, 8.f);
+            if (id == ID_MUTE) {
+                Gdiplus::LinearGradientBrush mb(PointF(x, y), PointF(x, y + h), Gdiplus::Color(255, down ? 30 : hot ? 56 : 46, down ? 34 : hot ? 62 : 52, down ? 60 : hot ? 104 : 88), Gdiplus::Color(255, 28, 31, 54));
+                g.FillPath(&mb, &hp);
+                Pen bp(Col(hot ? RGB(204, 210, 246) : RGB(142, 150, 204)), 1.5f);   // borde lavanda
                 g.DrawPath(&bp, &hp);
+            } else {
+                SolidBrush hb(Col(RGB(255, 255, 255), down ? 46 : hot ? 30 : 10));
+                g.FillPath(&hb, &hp);
             }
         }
-        const float is = id == ID_MUTE ? 22.f : 21.f;
+        const float is = id == ID_MUTE ? 18.f : 21.f;
         if (id == ID_MUTE) {
             const bool mt = g_muted.load() || g_vol01.load() <= 0.001f;
-            drawIcon(g, mt ? ICO_SPKMUTE : ICO_SPK, x + (w - is) / 2, y + (h - is) / 2, is, mt ? RGB(176, 182, 192) : RGB(226, 230, 236));
+            drawIcon(g, mt ? ICO_SPKMUTE : ICO_SPK, x + (w - is) / 2, y + (h - is) / 2, is, mt ? RGB(168, 174, 206) : RGB(255, 255, 255));
         } else {
             drawIcon(g, g_gainLocked ? ICO_LOCK : ICO_UNLOCK, x + (w - is) / 2, y + (h - is) / 2, is, g_gainLocked ? RGB(226, 132, 126) : RGB(70, 208, 170));
         }
         g.Flush();
+        return;
+    }
+
+    if (id == ID_EQBTN) {   // interruptor del ecualizador: cuadro azul con "EQ"; mas claro y con borde mientras esta abierto
+        fillRect(dc, r, C_BG);
+        {
+            Graphics g(dc);
+            g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            GraphicsPath p;
+            rrPath(p, x + 3.f, y + 3.f, w - 6.f, h - 6.f, 6.f);
+            const COLORREF face = g_eqOpen ? RGB(37, 99, 235) : down ? RGB(26, 54, 150) : hot ? RGB(40, 82, 200) : RGB(30, 64, 175);
+            SolidBrush fb(Col(face));
+            g.FillPath(&fb, &p);
+            if (g_eqOpen) { Pen bp(Col(RGB(147, 197, 253)), 1.6f); g.DrawPath(&bp, &p); }
+            g.Flush();
+        }
+        SelectObject(dc, g_fontBold);
+        SetBkMode(dc, TRANSPARENT);
+        SetTextColor(dc, RGB(255, 255, 255));
+        RECT tr = r;
+        DrawText(dc, L"EQ", -1, &tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         return;
     }
 
@@ -2734,6 +2858,7 @@ static void drawButton(const DRAWITEMSTRUCT* di) {
                           (g_tbCompact && (id == ID_OPEN || id == ID_STOP));
     const bool bigRow = id == ID_SNAP || id == ID_SNAPDIR || id == ID_SNAPOPT || id == ID_NETURL || id == ID_ABOUT;
     const float s = bigRow ? 24.f : 18.f;
+    if (id == ID_PLAY) { drawPlayRing(dc, di, r, icon, down, hot); return; }
     { Neon nn; if (neonFor(id, nn)) { drawNeon(dc, di, r, icon, iconOnly, txt, down, hot, toolbar, nn); return; } }
     {
         Graphics g(dc);
@@ -2848,7 +2973,7 @@ static void drawSliderInto(HDC dc, HWND s) {
     SendMessage(s, TBM_GETTHUMBRECT, 0, (LPARAM)&tr);
     const bool isVol = s == g_vol;
     float cy = (ch.top + ch.bottom) / 2.f;
-    float x = (float)ch.left, w = (float)(ch.right - ch.left), hh = 8.f;
+    float x = (float)ch.left, w = (float)(ch.right - ch.left), hh = isVol ? 9.f : 8.f;
     float knobX = 0.f;   // todas las barras: perilla redonda de 20 px, centrada en esta x
     {
         const int mn = (int)SendMessage(s, TBM_GETRANGEMIN, 0, 0), mx = (int)SendMessage(s, TBM_GETRANGEMAX, 0, 0);
@@ -2868,7 +2993,10 @@ static void drawSliderInto(HDC dc, HWND s) {
         if (fx > 2) {
             GraphicsPath fp;
             rrPath(fp, x, cy - hh / 2, fx, hh, 4.f);
-            SolidBrush fb(Col(RGB(236, 98, 92)));
+            Gdiplus::LinearGradientBrush fb(PointF(x, 0.f), PointF(x + std::max(2.f, w), 0.f), Gdiplus::Color(255, 0, 235, 255), Gdiplus::Color(255, 255, 64, 230));
+            const Gdiplus::Color gcs[3] = { Gdiplus::Color(255, 0, 235, 255), Gdiplus::Color(255, 160, 100, 255), Gdiplus::Color(255, 255, 64, 230) };
+            const Gdiplus::REAL gps[3] = { 0.f, 0.55f, 1.f };
+            fb.SetInterpolationColors(gcs, gps, 3);
             g.FillPath(&fb, &fp);
         }
     }
@@ -2885,7 +3013,7 @@ static void drawSliderInto(HDC dc, HWND s) {
         }
     }
     {   // perilla: aro degradado con centro oscuro; el color depende de la barra
-        const float r = 9.f;
+        const float r = isVol ? 10.5f : 9.f;   // la perilla del volumen es algo mayor
         Gdiplus::Color c1(255, 40, 226, 214), c2(255, 96, 130, 255);                                   // volumen: cian-azul
         if (s == g_gain) { c1 = Gdiplus::Color(255, 255, 150, 120); c2 = Gdiplus::Color(255, 236, 98, 160); }   // ganancia: coral-rosa
         else if (s == g_spd) { c1 = Gdiplus::Color(255, 255, 206, 84); c2 = Gdiplus::Color(255, 255, 140, 70); }   // velocidad: dorado-naranja
@@ -3982,12 +4110,25 @@ static void gainPopPoll() {
 }
 static void showGainPop() {
     RECT r;
-    GetWindowRect(g_gainPill, &r);
+    GetWindowRect(g_gainTxt, &r);   // el texto "+0 dB": la barra se abre centrada justo debajo de el
     const int pw = 250, ph = 42;
     HMONITOR mon = MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi = { sizeof(mi) };
     GetMonitorInfo(mon, &mi);
-    int x = (int)r.right - pw, y = (int)r.bottom + 4;
+    int txtW = 0;
+    {   // el texto esta alineado a la izquierda de su caja: se centra sobre lo que realmente se ve
+        wchar_t gt[32] = L"";
+        GetWindowText(g_gainTxt, gt, 32);
+        HDC dc = GetDC(g_hwnd);
+        HGDIOBJ of = SelectObject(dc, g_font);
+        SIZE sz = { 0, 0 };
+        GetTextExtentPoint32(dc, gt, (int)wcslen(gt), &sz);
+        SelectObject(dc, of);
+        ReleaseDC(g_hwnd, dc);
+        txtW = (int)sz.cx;
+    }
+    const int cxTxt = (int)r.left + (txtW > 0 ? txtW : (int)(r.right - r.left)) / 2;
+    int x = cxTxt - pw / 2, y = (int)r.bottom + 4;
     if (x < mi.rcWork.left) x = mi.rcWork.left;
     if (x + pw > mi.rcWork.right) x = mi.rcWork.right - pw;
     if (y + ph > mi.rcWork.bottom) y = (int)r.top - ph - 4;   // si no cabe debajo, se abre encima
@@ -4074,6 +4215,89 @@ static LRESULT CALLBACK CoverWinProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     return DefWindowProc(h, m, w, l);
+}
+// cuadro flotante con los datos de la pista (artista, titulo, album) a la derecha de la portada
+static HWND g_coverTip = nullptr;
+static LRESULT CALLBACK coverTipProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    switch (m) {
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        RECT rc;
+        GetClientRect(h, &rc);
+        fillRect(dc, rc, RGB(26, 28, 42));
+        {
+            Graphics g(dc);
+            g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+            GraphicsPath p;
+            rrPath(p, 0.8f, 0.8f, (float)rc.right - 1.6f, (float)rc.bottom - 1.6f, 11.f);
+            Gdiplus::LinearGradientBrush bb(PointF(0.f, 0.f), PointF((float)rc.right, (float)rc.bottom), Gdiplus::Color(255, 70, 205, 255), Gdiplus::Color(255, 214, 80, 240));
+            Pen bp(&bb, 1.6f);
+            g.DrawPath(&bp, &p);
+            g.Flush();
+        }
+        SetBkMode(dc, TRANSPARENT);
+        struct Ln { const std::wstring* t; HFONT f; COLORREF c; };
+        const Ln lns[3] = { { &g_metaArtist, g_fontBold, RGB(255, 255, 255) }, { &g_metaTitle, g_font, RGB(228, 232, 244) }, { &g_metaAlbum, g_font, RGB(150, 160, 200) } };
+        int y = 10;
+        for (const Ln& e : lns) {
+            if (e.t->empty()) continue;
+            SelectObject(dc, e.f);
+            SetTextColor(dc, e.c);
+            RECT tr = { 14, y, rc.right - 14, y + 22 };
+            DrawText(dc, e.t->c_str(), -1, &tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+            y += 22;
+        }
+        EndPaint(h, &ps);
+        return 0;
+    }
+    case WM_NCHITTEST: return HTTRANSPARENT;   // el mouse la atraviesa
+    case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
+    case WM_ERASEBKGND: return 1;
+    case WM_DESTROY: if (g_coverTip == h) g_coverTip = nullptr; return 0;
+    }
+    return DefWindowProc(h, m, w, l);
+}
+static void hideCoverTip() { if (g_coverTip) DestroyWindow(g_coverTip); }
+static void showCoverTip() {
+    if (g_coverTip || !g_cover || g_coverWin || g_fullscreen) return;
+    const std::wstring* ts[3] = { &g_metaArtist, &g_metaTitle, &g_metaAlbum };
+    HFONT fs[3] = { g_fontBold, g_font, g_font };
+    int nl = 0, tw = 0;
+    HDC dc = GetDC(g_hwnd);
+    for (int i = 0; i < 3; i++) {
+        if (ts[i]->empty()) continue;
+        HGDIOBJ of = SelectObject(dc, fs[i]);
+        SIZE sz = { 0, 0 };
+        GetTextExtentPoint32(dc, ts[i]->c_str(), (int)ts[i]->size(), &sz);
+        SelectObject(dc, of);
+        tw = std::max(tw, (int)sz.cx);
+        nl++;
+    }
+    ReleaseDC(g_hwnd, dc);
+    if (nl == 0) return;
+    const int w = std::min(460, tw + 30), h = nl * 22 + 20;
+    static bool reg = false;
+    if (!reg) {
+        WNDCLASSEX wc = { sizeof(wc) };
+        wc.lpfnWndProc = coverTipProc;
+        wc.hInstance = GetModuleHandle(nullptr);
+        wc.hCursor = LoadCursor(nullptr, IDC_ARROW);
+        wc.lpszClassName = L"MiauCoverTip";
+        RegisterClassEx(&wc);
+        reg = true;
+    }
+    POINT pt = { g_coverRect.right + 10, g_coverRect.top + 6 };
+    ClientToScreen(g_hwnd, &pt);
+    MONITORINFO mi = { sizeof(mi) };
+    if (GetMonitorInfo(MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST), &mi) && pt.x + w > mi.rcWork.right) {   // si no cabe a la derecha, va a la izquierda
+        pt = { g_coverRect.left - 10 - w, g_coverRect.top + 6 };
+        ClientToScreen(g_hwnd, &pt);
+    }
+    g_coverTip = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST, L"MiauCoverTip", L"", WS_POPUP, pt.x, pt.y, w, h, g_hwnd, nullptr, GetModuleHandle(nullptr), nullptr);
+    if (!g_coverTip) return;
+    SetWindowRgn(g_coverTip, CreateRoundRectRgn(0, 0, w + 1, h + 1, 22, 22), TRUE);
+    ShowWindow(g_coverTip, SW_SHOWNOACTIVATE);
 }
 static void closeCoverWin() { if (g_coverWin) DestroyWindow(g_coverWin); }
 static void showCoverWin() {
@@ -4211,6 +4435,13 @@ static void showCaptureOptions() {
         AppendMenu(m, MF_POPUP, (UINT_PTR)rm, L"ReplayGain");
     }
     {
+        const bool lim = g_limiter.load();
+        HMENU lmm = CreatePopupMenu();
+        AppendMenu(lmm, MF_STRING | (!lim ? MF_CHECKED : 0), 40, TX(L"Desactivado"));
+        AppendMenu(lmm, MF_STRING | (lim ? MF_CHECKED : 0), 41, TX(L"Activado"));
+        AppendMenu(m, MF_POPUP, (UINT_PTR)lmm, TX(L"Limitador suave"));
+    }
+    {
         const int ab = g_audioBuf.load();
         HMENU bm = CreatePopupMenu();
         AppendMenu(bm, MF_STRING | (ab == 0 ? MF_CHECKED : 0), 30, TX(L"Normal"));
@@ -4233,6 +4464,7 @@ static void showCaptureOptions() {
     else if (cmd == 4) associateFileTypes();
     else if (cmd == 8) showAbout();
     else if (cmd == 9) resetControls();
+    else if (cmd == 40 || cmd == 41) { g_limiter = cmd == 41; regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"Limiter", (DWORD)(cmd == 41)); }
     else if (cmd >= 30 && cmd <= 32) { g_audioBuf = cmd - 30; regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"AudioBuf", (DWORD)(cmd - 30)); }
     else if (cmd == 6) changePlaylistDir();
     else if (cmd == 7) applyPlaylistDir(std::wstring());
@@ -4648,6 +4880,7 @@ static void clearWaveData() {
     ++g_waveGen;   // invalida el analisis en curso
     Lock l(&g_waveCS);
     g_peaks.clear();
+    g_rms.clear();
     g_waveDone = false;
 }
 
@@ -4953,13 +5186,34 @@ static int ncHeightOf(HWND h) {
     return 0;   // la ventana no tiene marco clasico: el area cliente es toda la ventana (WM_NCCALCSIZE)
 }
 static const int PL_GAP = 10;   // separacion entre el ecualizador y la barra de la lista de reproduccion (abierta u oculta)
-static const int MIN_W = 600, MIN_H_FULL = 568 + PL_GAP;   // la fila del panel tiene al menos 110 px; ver layout()
-static const int ROWA_H = 52, ROWB_H = 40, EQ_H = 58;   // filas: volumen/ganancia, limitador/iconos, ecualizador
-static const int PANEL_TOP_NOVIDEO = CAP_H + BAND_H + 8 + 96 + 4 + 22 + ROWA_H + ROWB_H + EQ_H + PL_GAP;   // y donde empieza el panel de listas (sin video)
+static const int MIN_W = 600;
+static const int ROWA_H = 52, ROWB_H = 40, EQ_H = 58, ROW1_H = 36;   // filas: volumen/ganancia (con portada), iconos, ecualizador, fila unica sin portada
+// zona del tiempo + volumen + ganancia: con portada son dos filas junto a la portada de 70 px; sin portada, una sola fila
+static int topRowsH() { return g_cover ? 22 + ROWA_H : ROW1_H; }
+static int eqH() { return g_eqOpen ? EQ_H : 0; }   // el ecualizador solo ocupa sitio mientras esta abierto (boton EQ)
+static int panelTopNoVideo() { return CAP_H + BAND_H + 8 + 96 + 4 + topRowsH() + ROWB_H + eqH() + PL_GAP; }   // y donde empieza el panel de listas (sin video)
+static int minFullH() { return 568 + PL_GAP - (22 + ROWA_H - topRowsH()) - (EQ_H - eqH()); }   // la fila del panel tiene al menos 110 px; ver layout()
 static int minOuterH(HWND h, bool collapsed) {
-    return collapsed ? PANEL_TOP_NOVIDEO + 36 + MARGIN + ncHeightOf(h) : MIN_H_FULL;
+    return collapsed ? panelTopNoVideo() + 36 + MARGIN + ncHeightOf(h) : minFullH();
 }
 static bool g_childrenHidden = false;   // pantalla completa: todos los controles ocultos
+// ancho que necesita el texto "tiempo / duracion  [estado]" en la fila unica (se mide con el estado mas largo)
+static int timeTextW() {
+    HDC dc = GetDC(g_hwnd);
+    HGDIOBJ of = SelectObject(dc, g_font);
+    int best = 0;
+    const wchar_t* sts[3] = { TX(L"  [Reproduciendo]"), TX(L"  [Pausa]"), TX(L"  [Detenido]") };
+    const bool longT = g_duration.load() >= 3600.0;   // con horas el texto es mas largo
+    for (const wchar_t* st : sts) {
+        const std::wstring t = std::wstring(longT ? L"0:00:00 / 0:00:00" : L"00:00 / 00:00") + st;
+        SIZE sz = { 0, 0 };
+        GetTextExtentPoint32(dc, t.c_str(), (int)t.size(), &sz);
+        best = std::max(best, (int)sz.cx);
+    }
+    SelectObject(dc, of);
+    ReleaseDC(g_hwnd, dc);
+    return std::min(250, best + 4);
+}
 static void layout(int w, int h) {
     if (w <= 0 || h <= 0) return;
     const int M = MARGIN;
@@ -4989,7 +5243,7 @@ static void layout(int w, int h) {
     {
         const int bh = 34, by = CAP_H + (BAND_H - bh) / 2;
         const int rightFull = 52 + (video ? 8 + 52 : 0), gapLR = 16;
-        const int needFull = 548 + gapLR + rightFull, needCompact = 472 + gapLR + rightFull;
+        const int needFull = 532 + gapLR + rightFull, needCompact = 456 + gapLR + rightFull;
         double f = 1.0;
         g_tbCompact = false;
         if (w - 2 * M < needFull) {
@@ -4998,11 +5252,19 @@ static void layout(int w, int h) {
         }
         auto sc = [&](int v) { return std::max(2, (int)lrint(v * f)); };
         int x = M;
-        struct B { int id, w, gap; } bs[] = { { ID_OPEN, g_tbCompact ? 52 : 90, 8 }, { ID_FOLDER, 52, 20 }, { ID_PREV, 52, 8 },
-                                              { ID_PLAY, 60, 8 }, { ID_STOP, g_tbCompact ? 52 : 90, 8 }, { ID_NEXT, 52, 20 } };
-        for (auto& bb : bs) { const int bw = sc(bb.w); moveCtl(GetDlgItem(g_hwnd, bb.id), x, by, bw, bh, TRUE); x += bw + sc(bb.gap); }
+        struct B { int id, w, gap; } bs[] = { { ID_OPEN, g_tbCompact ? 52 : 90, 18 }, { ID_FOLDER, 52, 24 }, { ID_PREV, 52, 12 },
+                                              { ID_PLAY, 46, 12 }, { ID_STOP, g_tbCompact ? 52 : 90, 8 }, { ID_NEXT, 52, 20 } };
+        g_sepA = 0;
+        for (auto& bb : bs) {
+            const int bw = sc(bb.w);
+            if (bb.id == ID_PLAY) moveCtl(GetDlgItem(g_hwnd, bb.id), x, CAP_H + (BAND_H - bw) / 2, bw, bw, TRUE);   // circulo: mas alto que el resto
+            else moveCtl(GetDlgItem(g_hwnd, bb.id), x, by, bw, bh, TRUE);
+            if (bb.id == ID_OPEN) g_sepA = x + bw + sc(bb.gap) / 2;
+            x += bw + sc(bb.gap);
+        }
         const int spdX = x;
-        moveCtl(GetDlgItem(g_hwnd, ID_SPEED), spdX, by, sc(80), bh, TRUE);
+        const int spW = sc(56), spH = std::max(18, (int)lrint(bh * 0.7)), spY = by + (bh - spH) / 2;   // el boton de velocidad mide el 70 %; su panel no cambia
+        moveCtl(GetDlgItem(g_hwnd, ID_SPEED), spdX, spY, spW, spH, TRUE);
         if (g_spdOpen) {   // panel de velocidad bajo la barra de botones
             const int pw = std::min(340, w - 2 * M), px = std::max(M, std::min(spdX, w - M - pw));
             const int top = CAP_H + BAND_H + 6;
@@ -5019,19 +5281,20 @@ static void layout(int w, int h) {
             ShowWindow(g_spd, SW_HIDE);
         }
         const int outW = sc(52), lstW = sc(52);
-        g_tbFreeX0 = spdX + sc(80) + 18;
+        g_tbFreeX0 = spdX + spW + 18;
         g_tbFreeX1 = (video ? (w - M - outW - sc(8) - lstW) : (w - M - outW)) - 18;
         moveCtl(GetDlgItem(g_hwnd, ID_OUTBTN), w - M - outW, by, outW, bh, TRUE);
         HWND lb = GetDlgItem(g_hwnd, ID_LISTBTN);
         moveCtl(lb, w - M - outW - sc(8) - lstW, by, lstW, bh, TRUE);
         ShowWindow(lb, video ? SW_SHOW : SW_HIDE);
+        g_sepB = video ? 0 : (w - M - outW - 9);
     }
 
     int y = CAP_H + BAND_H + 8;
     const int rowH = 30, sliderH = 24;
-    const int lowerH = 22 + ROWA_H + ROWB_H + EQ_H + PL_GAP;
+    const int lowerH = topRowsH() + ROWB_H + eqH() + PL_GAP;
     // lista oculta y sin video: el alto que sobra lo toma la forma de onda, asi la ventana (o al maximizar) se llena sin dejar vacio
-    const int extraH = (!video && g_plCollapsed) ? std::max(0, h - (PANEL_TOP_NOVIDEO + 36 + M)) : 0;
+    const int extraH = (!video && g_plCollapsed) ? std::max(0, h - (panelTopNoVideo() + 36 + M)) : 0;
     const int waveH = video ? 52 : 96 + extraH;
     if (video) {
         int vh = std::max(100, h - y - M - (waveH + 8) - lowerH);
@@ -5052,45 +5315,61 @@ static void layout(int w, int h) {
         if (want != st) { SetWindowLongPtr(g_time, GWL_STYLE, want); InvalidateRect(g_time, nullptr, TRUE); }
     }
     const int timeY0 = y;
-    moveCtl(g_time, M + (covOn ? 80 : 2), y, ww - (covOn ? 80 : 2), 18, TRUE);
-    y += 22;
-    {   // volumen y ganancia en una sola fila; la portada (si el tema la tiene) queda a la izquierda
-        const bool cov = g_cover != nullptr;
-        const int cx0 = M + (cov ? 80 : 0), cwid = ww - (cov ? 80 : 0);
-        g_coverRect = cov ? RECT{ M, timeY0, M + 70, timeY0 + 70 } : RECT{ 0, 0, 0, 0 };   // portada grande: ocupa la fila del tiempo y la de volumen
-        const int cy = y + 24;
-        const int btnW = 84, valW = 58, gainW = btnW + 6 + valW;
-        const int vw = cwid - gainW - 16, gx0 = cx0 + vw + 16;
-        moveCtl(g_mute, cx0, cy - 14, 28, 28, TRUE);
-        moveCtl(g_volTxt, cx0 + 32, cy - 10, 70, 20, TRUE);
-        const int vsx = cx0 + 32 + 72, vpw = 44;
-        moveCtl(g_vol, vsx, cy - 12, std::max(40, cx0 + vw - vsx - vpw - 2), sliderH, TRUE);
-        moveCtl(g_volVal, cx0 + vw - vpw, cy - 10, vpw, 20, TRUE);
-        moveCtl(g_gainPill, gx0, cy - 13, btnW, 26, TRUE);       // el boton "Ganancia" abre la barra flotante
-        moveCtl(g_gainTxt, gx0 + btnW + 6, cy - 10, valW, 20, TRUE);   // ganancia en tiempo real
+    ShowWindow(g_volTxt, SW_HIDE);   // sin la palabra "Volumen": solo el icono del parlante
+    int picoX = M;
+    // ganancia a la izquierda y volumen a la derecha; el deslizador de volumen no crece con la ventana: como maximo 170 px
+    const int btnW = 80, valW = 50, gainW = btnW + 4 + valW, vpw = 44, muteW = 30, VOLSL = 170;
+    auto gainVol = [&](int gx0, int cy) {
+        const int vvx = M + ww - vpw;                                           // "100%" pegado al margen derecho
+        const int slw = std::max(40, std::min(VOLSL, vvx - 8 - (gx0 + gainW + 14) - muteW - 10));
+        const int vsx = vvx - 8 - slw, mx = vsx - 10 - muteW;
+        moveCtl(g_gainPill, gx0, cy - 13, btnW, 26, TRUE);                       // el boton "Ganancia" abre la barra flotante
+        moveCtl(g_gainTxt, gx0 + btnW + 4, cy - 10, valW, 20, TRUE);             // ganancia en tiempo real
+        moveCtl(g_mute, mx, cy - 15, muteW, 30, TRUE);
+        moveCtl(g_vol, vsx, cy - 12, slw, sliderH, TRUE);
+        moveCtl(g_volVal, vvx, cy - 10, vpw, 20, TRUE);
+    };
+    if (covOn) {   // con portada (108 px) a la izquierda: tiempo arriba a la derecha; ganancia y volumen debajo
+        const int COV = 108, cx0 = M + COV + 14;
+        g_coverRect = { M, timeY0, M + COV, timeY0 + COV };
+        picoX = cx0;
+        moveCtl(g_time, cx0, y, ww - (COV + 14), 18, TRUE);
+        y += 22;
+        gainVol(cx0, y + 24);
+        y += ROWA_H;
+    } else {   // sin portada: tiempo, ganancia y volumen en una sola fila
+        g_coverRect = { 0, 0, 0, 0 };
+        const int cy = y + ROW1_H / 2;
+        const int timeW = timeTextW();
+        moveCtl(g_time, M + 2, cy - 9, timeW, 18, TRUE);
+        gainVol(M + timeW + 16, cy);
+        y += ROW1_H;
     }
-    y += ROWA_H;
-    moveCtl(g_limit, M, y, 160, 24, TRUE);
-    moveCtl(g_peakChk, M + 170, y, 66, 24, TRUE);
+    moveCtl(g_peakChk, picoX, y, 66, 24, TRUE);
     {
-        const int ibw = 38, ibh = 34, gp = 6;
+        const int ibw = 36, ibh = 32, gp = 8;
         auto bx = [&](int i) { return M + ww - (i + 1) * ibw - i * gp; };   // i = 0 es el de mas a la derecha
-        moveCtl(GetDlgItem(g_hwnd, ID_ABOUT), bx(0), y - 1, ibw, ibh, TRUE);
-        moveCtl(GetDlgItem(g_hwnd, ID_NETURL), bx(1), y - 1, ibw, ibh, TRUE);
-        moveCtl(GetDlgItem(g_hwnd, ID_SNAPOPT), bx(2), y - 1, ibw, ibh, TRUE);
-        moveCtl(GetDlgItem(g_hwnd, ID_SNAPDIR), bx(3), y - 1, ibw, ibh, TRUE);
-        moveCtl(GetDlgItem(g_hwnd, ID_SNAP), bx(4), y - 1, ibw, ibh, TRUE);
-        moveCtl(g_peakTxt, M + 244, y + 2, std::max(10, ww - 244 - (5 * ibw + 4 * gp + 10)), 22, TRUE);
+        moveCtl(GetDlgItem(g_hwnd, ID_ABOUT), bx(0), y, ibw, ibh, TRUE);
+        moveCtl(GetDlgItem(g_hwnd, ID_NETURL), bx(1), y, ibw, ibh, TRUE);
+        moveCtl(GetDlgItem(g_hwnd, ID_SNAPOPT), bx(2), y, ibw, ibh, TRUE);
+        moveCtl(GetDlgItem(g_hwnd, ID_SNAPDIR), bx(3), y, ibw, ibh, TRUE);
+        moveCtl(GetDlgItem(g_hwnd, ID_SNAP), bx(4), y, ibw, ibh, TRUE);
+        moveCtl(GetDlgItem(g_hwnd, ID_EQBTN), bx(5), y, ibw, ibh, TRUE);   // EQ: muestra u oculta el ecualizador
+        moveCtl(g_peakTxt, picoX + 76, y + 2, std::max(10, ww - (picoX - M) - 76 - (6 * ibw + 5 * gp + 10)), 22, TRUE);
     }
     y += ROWB_H;
-    int cw = ww / 3;
-    for (int i = 0; i < 3; i++) {
-        const int ex = M + i * cw;
-        moveCtl(g_eqTxt[i], ex + 2, y + 3, 56, 20, TRUE);
-        moveCtl(g_eqBtn[i], ex + 60, y, 62, 26, TRUE);
-        moveCtl(g_eq[i], ex, y + 28, cw - 8, sliderH, TRUE);
+    {   // ecualizador: solo se muestra con el boton EQ activo
+        const int vis = g_eqOpen ? SW_SHOW : SW_HIDE;
+        int cw = ww / 3;
+        for (int i = 0; i < 3; i++) {
+            const int ex = M + i * cw;
+            moveCtl(g_eqTxt[i], ex + 2, y + 3, 56, 20, TRUE);
+            moveCtl(g_eqBtn[i], ex + 60, y, 62, 26, TRUE);
+            moveCtl(g_eq[i], ex, y + 28, cw - 8, sliderH, TRUE);
+            ShowWindow(g_eqTxt[i], vis); ShowWindow(g_eqBtn[i], vis); ShowWindow(g_eq[i], vis);
+        }
     }
-    y += EQ_H + PL_GAP;
+    y += eqH() + PL_GAP;
     g_plMid = 0;
     g_panelFloating = video && g_listFloat;
     if (video && !g_listFloat) {
@@ -5122,8 +5401,8 @@ static void layout(int w, int h) {
             GetTextExtentPoint32(tdc, L"Playlist", 8, &tsz);
             SelectObject(tdc, of);
             ReleaseDC(g_hwnd, tdc);
-            moveCtl(g_plCol, pr.left + 18 + tsz.cx + 4, byy, bsz, bsz, TRUE);
-            g_plColRight = pr.left + 18 + tsz.cx + 4 + bsz;
+            moveCtl(g_plCol, pr.left + 18 + tsz.cx + 4, pr.top + 3, 30, 30, TRUE);   // un poco mayor que los demas botones de la cabecera
+            g_plColRight = pr.left + 18 + tsz.cx + 4 + 30;
             moveCtl(g_plEnd, pr.right - 10 - bsz, byy, bsz, bsz, TRUE);   // icono de lista al final de la barra oculta: tambien muestra las listas
         }
         if (g_plCollapsed) {
@@ -5146,7 +5425,8 @@ static void layout(int w, int h) {
             BringWindowToTop(g_plNew); BringWindowToTop(g_plSave); BringWindowToTop(g_plMore);
         }
         ShowWindow(g_plCol, SW_SHOW); BringWindowToTop(g_plCol);
-        ShowWindow(g_plEnd, SW_HIDE);   // sin modo oculto: el icono del final ya no se usa
+        ShowWindow(g_plEnd, g_panelFloating ? SW_SHOW : SW_HIDE);   // la "x" solo aparece en la lista flotante del modo video
+        if (g_panelFloating) BringWindowToTop(g_plEnd);
     }
     // si la ventana quedo mas baja que el minimo actual (p. ej. al abrir un video con la lista oculta), se corrige
     if (!g_fullscreen && !IsZoomed(g_hwnd)) {
@@ -5190,7 +5470,7 @@ static void setPlCollapsed(bool c) {   // oculta/muestra el panel de listas; la 
     g_plCollapsed = c;
     regSetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"PlaylistCollapsed", c ? 1 : 0);
     if (free) {
-        const int nh = c ? minOuterH(g_hwnd, true) : std::max(MIN_H_FULL, g_expandH);
+        const int nh = c ? minOuterH(g_hwnd, true) : std::max(minFullH(), g_expandH);
         SetWindowPos(g_hwnd, nullptr, 0, 0, (int)(wr.right - wr.left), nh, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     }
     RECT cr; GetClientRect(g_hwnd, &cr);
@@ -5347,17 +5627,25 @@ static HWND mkStatic(HWND parent, int id) {
 
 // ------------------------------------------------------------ pintura
 static void paintVideo(HDC hdc) {
-    RECT rc = g_videoRect;
-    int W = rc.right - rc.left, H = rc.bottom - rc.top;
+    const RECT rc = g_videoRect;
+    const int W = rc.right - rc.left, H = rc.bottom - rc.top;
     if (W <= 0 || H <= 0) return;
-    HDC dc = CreateCompatibleDC(hdc);
-    HBITMAP bmp = CreateCompatibleBitmap(hdc, W, H);
-    HGDIOBJ old = SelectObject(dc, bmp);
-    RECT r0 = { 0, 0, W, H };
-    FillRect(dc, &r0, (HBRUSH)GetStockObject(BLACK_BRUSH));
+    const int sv = SaveDC(hdc);
+    IntersectClipRect(hdc, rc.left, rc.top, rc.right, rc.bottom);
     {
         Lock l(&g_vidCS);
         if (!g_vidPix.empty() && g_vidW > 0 && g_vidH > 0) {
+            const int ox = rc.left + (W - g_vidW) / 2, oy = rc.top + (H - g_vidH) / 2;
+            // franjas negras alrededor del cuadro (sin repintar el propio cuadro: sin parpadeo ni bitmap intermedio)
+            const COLORREF blk = RGB(0, 0, 0);
+            RECT t = { rc.left, rc.top, rc.right, std::min((int)rc.bottom, oy) };
+            RECT bt = { rc.left, std::max((int)rc.top, oy + g_vidH), rc.right, rc.bottom };
+            RECT lf = { rc.left, std::max((int)rc.top, oy), std::min((int)rc.right, ox), std::min((int)rc.bottom, oy + g_vidH) };
+            RECT rt = { std::max((int)rc.left, ox + g_vidW), std::max((int)rc.top, oy), rc.right, std::min((int)rc.bottom, oy + g_vidH) };
+            if (t.bottom > t.top) fillRect(hdc, t, blk);
+            if (bt.bottom > bt.top) fillRect(hdc, bt, blk);
+            if (lf.right > lf.left) fillRect(hdc, lf, blk);
+            if (rt.right > rt.left) fillRect(hdc, rt, blk);
             BITMAPINFO bi = {};
             bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
             bi.bmiHeader.biWidth = g_vidW;
@@ -5365,14 +5653,33 @@ static void paintVideo(HDC hdc) {
             bi.bmiHeader.biPlanes = 1;
             bi.bmiHeader.biBitCount = 32;
             bi.bmiHeader.biCompression = BI_RGB;
-            SetDIBitsToDevice(dc, (W - g_vidW) / 2, (H - g_vidH) / 2, g_vidW, g_vidH, 0, 0, 0, g_vidH,
-                              g_vidPix.data(), &bi, DIB_RGB_COLORS);
+            SetDIBitsToDevice(hdc, ox, oy, g_vidW, g_vidH, 0, 0, 0, g_vidH, g_vidPix.data(), &bi, DIB_RGB_COLORS);
+        } else {
+            fillRect(hdc, rc, RGB(0, 0, 0));
         }
     }
-    BitBlt(hdc, rc.left, rc.top, W, H, dc, 0, 0, SRCCOPY);
-    SelectObject(dc, old);
-    DeleteObject(bmp);
-    DeleteDC(dc);
+    RestoreDC(hdc, sv);
+}
+
+// ---- colores de la forma de onda: segun el contenido en frecuencia de cada instante (como la onda RGB de Mixxx).
+// Graves = naranja/rojo calido, medios = amarillo, graves+medios+agudos = verde menta, agudos = azul cielo.
+static COLORREF blendRgb(COLORREF a, COLORREF b, float t) {
+    t = std::min(1.f, std::max(0.f, t));
+    return RGB((int)(GetRValue(a) + (GetRValue(b) - GetRValue(a)) * t), (int)(GetGValue(a) + (GetGValue(b) - GetGValue(a)) * t), (int)(GetBValue(a) + (GetBValue(b) - GetBValue(a)) * t));
+}
+static COLORREF waveBodyColor(float f) {   // color del cuerpo de la onda segun la posicion en la pista
+    static const float st[7] = { 0.f, 0.22f, 0.40f, 0.55f, 0.70f, 0.85f, 1.f };
+    static const COLORREF cl[7] = { RGB(46, 200, 253), RGB(87, 171, 253), RGB(125, 148, 251), RGB(183, 149, 252), RGB(220, 131, 252), RGB(247, 113, 244), RGB(255, 101, 226) };
+    f = std::min(1.f, std::max(0.f, f));
+    for (int i = 0; i < 6; i++) if (f <= st[i + 1]) return blendRgb(cl[i], cl[i + 1], (f - st[i]) / (st[i + 1] - st[i]));
+    return cl[6];
+}
+static COLORREF waveGrad(float c) {   // (sin uso) c: 0 = solo graves ... 1 = solo agudos
+    static const float st[5] = { 0.f, 0.25f, 0.5f, 0.75f, 1.f };
+    static const COLORREF cl[5] = { RGB(255, 84, 72), RGB(255, 160, 64), RGB(246, 214, 92), RGB(104, 214, 160), RGB(84, 176, 255) };
+    c = std::min(1.f, std::max(0.f, c));
+    for (int i = 0; i < 4; i++) if (c <= st[i + 1]) return blendRgb(cl[i], cl[i + 1], (c - st[i]) / (st[i + 1] - st[i]));
+    return cl[4];
 }
 
 static void paintWave(HDC hdc) {
@@ -5405,30 +5712,66 @@ static void paintWave(HDC hdc) {
             float tpk = 1.f;
             for (size_t i = 0; i < n; i++) tpk = std::max(tpk, g_peaks[i]);
             int mid = H / 2;
-            HPEN pPlay = CreatePen(PS_SOLID, 1, C_WAVE_PLAYED);
-            HPEN pRest = CreatePen(PS_SOLID, 1, C_WAVE_REST);
-            HPEN pClip = CreatePen(PS_SOLID, 1, C_WAVE_CLIP);
+            const size_t nr = std::min(n, g_rms.size());
             playX = (int)(pos / total * W);
+            std::vector<POINT> topPts, botPts;
+            std::vector<unsigned char> lvCls;   // 0 verde (normal), 1 naranja (elevado), 2 rojo (critico o saturado)
+            topPts.reserve(W); botPts.reserve(W); lvCls.reserve(W);
+            SelectObject(dc, GetStockObject(DC_PEN));
             for (int x = 0; x < W; x++) {
                 size_t i0 = (size_t)((double)x / W * total / SEC_PER_PEAK);
                 size_t i1 = (size_t)((double)(x + 1) / W * total / SEC_PER_PEAK);
                 if (i0 >= n) break;
                 if (i1 <= i0) i1 = i0 + 1;
                 if (i1 > n) i1 = n;
-                float m = 0;
-                for (size_t i = i0; i < i1; i++) m = std::max(m, g_peaks[i]);
+                float m = 0, rs = 0;
+                for (size_t i = i0; i < i1; i++) { m = std::max(m, g_peaks[i]); if (i < nr) rs = std::max(rs, g_rms[i]); }
                 float a = m * gain;
                 bool clip = a * volAmp > 1.0f;
                 // hasta 0 dBFS la altura crece lineal (90-100% => ~63-70% del alto); por encima (picos de AAC,
                 // ganancia) sube muy poco y nunca llena todo el contenedor (tope ~90%)
                 const float ad = a / tpk;
                 const float fh = ad <= 1.f ? ad * WAVE_REF : WAVE_REF + (0.90f - WAVE_REF) * (1.f - expf(-(ad - 1.f) * 2.5f));
-                int hh = (int)(fh * (std::min(H, 96) / 2 - 3));   // altura normal de la onda; si el recuadro crece (lista oculta) la onda queda centrada
-                SelectObject(dc, clip ? pClip : (x <= playX ? pPlay : pRest));
-                MoveToEx(dc, x, mid - hh, nullptr);
-                LineTo(dc, x, mid + hh + 1);
+                const int hh = (int)(fh * (std::min(H, 96) / 2 - 3));   // altura de la envolvente (picos); si el recuadro crece la onda queda centrada
+                // cuerpo = nivel medio (RMS); su color avanza a lo largo de la pista: cian -> azul -> violeta -> rosa
+                const float frac = std::min(1.f, std::max(0.f, (float)x / (float)std::max(1, W - 1)));
+                COLORREF col = waveBodyColor(frac);
+                if (x <= playX) col = blendRgb(C_WAVEBG, col, 0.52f);   // lo ya reproducido se ve atenuado
+                const float ratio = rs > 0.f ? std::min(0.85f, std::max(0.22f, rs / std::max(m, 1e-4f) * 1.35f)) : 0.40f;
+                const int ih = std::max(1, (int)(hh * ratio));
+                // el cuerpo se difumina hacia los bordes: centro brillante, extremos mas oscuros
+                const COLORREF edge = blendRgb(C_WAVEBG, col, 0.42f);
+                SetDCPenColor(dc, edge);
+                MoveToEx(dc, x, mid - ih, nullptr); LineTo(dc, x, mid + ih + 1);
+                const int ic = std::max(1, ih * 2 / 3);
+                SetDCPenColor(dc, col);
+                MoveToEx(dc, x, mid - ic, nullptr); LineTo(dc, x, mid + ic + 1);
+                topPts.push_back({ x, mid - hh });
+                botPts.push_back({ x, mid + hh });
+                {   // nivel de pico que llega a la salida (con ganancia y volumen): < -6 dBFS verde, hasta -1 dBFS naranja, desde ahi (o saturado) rojo
+                    const float lvDb = 20.f * log10f(std::max(a * volAmp, 1e-6f));
+                    lvCls.push_back((unsigned char)((clip || lvDb >= -1.f) ? 2 : (lvDb >= -6.f ? 1 : 0)));
+                }
             }
-            DeleteObject(pPlay); DeleteObject(pRest); DeleteObject(pClip);
+            if (topPts.size() > 1) {   // envolvente de picos arriba y abajo, coloreada por nivel
+                static const COLORREF kLv[3] = { RGB(50, 220, 100), RGB(255, 150, 30), RGB(255, 64, 52) };
+                HPEN pens[3] = { CreatePen(PS_SOLID, 2, kLv[0]), CreatePen(PS_SOLID, 2, kLv[1]), CreatePen(PS_SOLID, 2, kLv[2]) };
+                HGDIOBJ op = SelectObject(dc, pens[0]);
+                for (int pass = 0; pass < 2; pass++) {
+                    const std::vector<POINT>& pts = pass == 0 ? topPts : botPts;
+                    size_t st = 0;
+                    while (st + 1 < pts.size()) {   // tramos del mismo nivel; cada uno empieza donde acabo el anterior (sin huecos)
+                        const unsigned char c = lvCls[st + 1];
+                        size_t en = st + 1;
+                        while (en + 1 < pts.size() && lvCls[en + 1] == c) en++;
+                        SelectObject(dc, pens[c]);
+                        Polyline(dc, &pts[st], (int)(en - st + 1));
+                        st = en;
+                    }
+                }
+                SelectObject(dc, op);
+                for (int i = 0; i < 3; i++) DeleteObject(pens[i]);
+            }
         } else {
             SetBkMode(dc, TRANSPARENT);
             SetTextColor(dc, g_live ? RGB(236, 98, 92) : RGB(150, 160, 175));
@@ -5441,16 +5784,21 @@ static void paintWave(HDC hdc) {
     if (drewWave) {
         Graphics g(dc);
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
-        // capsula de progreso translucida
-        float cw = (float)std::max(18, playX + 2), ch = 26.f;
-        GraphicsPath cap;
-        rrPath(cap, 3.f, H / 2.f - ch / 2, std::min(cw, (float)W - 6.f), ch, ch / 2);
-        SolidBrush cb(Gdiplus::Color(105, 255, 255, 255));
-        g.FillPath(&cb, &cap);
-        // cabezal
-        Pen hp(Col(RGB(255, 255, 255)), 2.f);
+        // cabezal: linea blanca con un halo azul claro
         float px = (float)std::min(std::max(playX, 1), W - 2);
+        Pen halo(Gdiplus::Color(70, 150, 220, 255), 7.f);
+        g.DrawLine(&halo, px, 0.f, px, (float)H);
+        Pen hp(Col(RGB(255, 255, 255)), 1.8f);
         g.DrawLine(&hp, px, 0.f, px, (float)H);
+        g.Flush();
+    }
+    {   // borde fino de la caja
+        Graphics g(dc);
+        g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+        GraphicsPath bp;
+        rrPath(bp, 1.f, 1.f, (float)W - 2.f, (float)H - 2.f, 11.f);
+        Pen bpn(Gdiplus::Color(255, 58, 71, 112), 2.f);
+        g.DrawPath(&bpn, &bp);
         g.Flush();
     }
     SelectClipRgn(dc, nullptr);
@@ -5534,7 +5882,7 @@ static void paintTicks(HDC dc, HWND hwnd) {
 // Reproducir/pausa a la izquierda, tiempo y barra al centro, volumen y salir a la derecha.
 // Se ocultan (junto con el cursor) si el mouse no se mueve durante 3 segundos.
 
-struct FsL { RECT bar, play, elapsed, seek, total, vol, volSlider, volZone, exitB, cap, spd, spdPop, spdSlider; };
+struct FsL { RECT bar, play, elapsed, seek, total, vol, volPop, volSlider, exitB, cap, spd, spdPop, spdSlider; };
 static FsL fsLayout(int W, int H) {
     FsL l;
     const int cy = H - 46;
@@ -5552,8 +5900,9 @@ static FsL fsLayout(int W, int H) {
     l.spdSlider = { (int)l.spdPop.left + 14, (int)l.spdPop.top + 28, (int)l.spdPop.right - 14, (int)l.spdPop.top + 54 };
     const int vL = spL - 6 - 48;
     l.vol = { vL, cy - 24, vL + 48, cy + 24 };
-    l.volSlider = { vL - 104, cy - 14, vL - 4, cy + 14 };
-    l.volZone = { vL - 104, cy - 24, vL + 48, cy + 24 };
+    const int vC = vL + 24;                              // el panel de volumen se abre justo encima del parlante (como el de velocidad)
+    l.volPop = { vC - 100, cy - 24 - 58, vC + 100, cy - 24 };
+    l.volSlider = { (int)l.volPop.left + 14, (int)l.volPop.top + 28, (int)l.volPop.right - 14, (int)l.volPop.top + 54 };
     l.total = { vL - 12 - 70, cy - 12, vL - 12, cy + 12 };
     l.seek = { 150, cy - 14, (int)l.total.left - 14, cy + 14 };
     return l;
@@ -5645,9 +5994,14 @@ static void paintFsControls(HDC dc, int W, int H) {
             g.FillEllipse(&th2, cx - r, ty - r, r * 2, r * 2);
         }
     }
-    // volumen: el deslizador aparece al pasar el mouse sobre el parlante
+    // volumen: al pasar el mouse sobre el parlante se abre un panel flotante encima (igual que el de velocidad)
     if (g_fsVolHover || g_fsDrag == 2) {
-        const float ty = (L.volSlider.top + L.volSlider.bottom) / 2.f;
+        const RECT& pr = L.volPop;
+        GraphicsPath pp;
+        rrPath(pp, (float)pr.left, (float)pr.top, (float)(pr.right - pr.left), (float)(pr.bottom - pr.top), 12.f);
+        SolidBrush pb(Gdiplus::Color(214, 22, 24, 28));
+        g.FillPath(&pb, &pp);
+        const float ty = (L.volSlider.top + L.volSlider.bottom) / 2.f + 4.f;
         const float x0 = (float)L.volSlider.left + 6, x1 = (float)L.volSlider.right - 6;
         const float v = g_muted.load() ? 0.f : g_vol01.load();
         GraphicsPath tp;
@@ -5655,10 +6009,10 @@ static void paintFsControls(HDC dc, int W, int H) {
         SolidBrush tb(Gdiplus::Color(105, 255, 255, 255));
         g.FillPath(&tb, &tp);
         if (v > 0.01f) {
-            GraphicsPath pp;
-            rrPath(pp, x0, ty - 2.f, std::max(4.f, (x1 - x0) * v), 4.f, 2.f);
-            SolidBrush pb(Gdiplus::Color(255, 255, 255, 255));
-            g.FillPath(&pb, &pp);
+            GraphicsPath fp;
+            rrPath(fp, x0, ty - 2.f, std::max(4.f, (x1 - x0) * v), 4.f, 2.f);
+            SolidBrush fb(Gdiplus::Color(255, 255, 255, 255));
+            g.FillPath(&fb, &fp);
         }
         SolidBrush th2(Gdiplus::Color(255, 255, 255, 255));
         g.FillEllipse(&th2, x0 + (x1 - x0) * v - 6.f, ty - 6.f, 12.f, 12.f);
@@ -5701,6 +6055,12 @@ static void paintFsControls(HDC dc, int W, int H) {
         DrawText(dc, t.c_str(), -1, &r, fmt | DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX);
     };
     txt(L.elapsed, fmtTime(pos), DT_LEFT, RGB(255, 255, 255));
+    if (g_fsVolHover || g_fsDrag == 2) {
+        wchar_t vb[64];
+        swprintf(vb, 64, L"%ls %d%%", TX(L"Volumen:"), (int)lroundf((g_muted.load() ? 0.f : g_vol01.load()) * 100.f));
+        RECT lr = { L.volPop.left + 8, L.volPop.top + 4, L.volPop.right - 8, L.volPop.top + 28 };
+        txt(lr, vb, DT_CENTER, RGB(255, 255, 255));
+    }
     if (g_fsSpdHover || g_fsDrag == 3) {
         wchar_t sb[64];
         const float sp = g_speed.load();
@@ -5709,10 +6069,8 @@ static void paintFsControls(HDC dc, int W, int H) {
         RECT lr = { L.spdPop.left + 8, L.spdPop.top + 4, L.spdPop.right - 8, L.spdPop.top + 28 };
         txt(lr, sb, DT_CENTER, RGB(255, 255, 255));
     }
-    if (!g_fsVolHover && g_fsDrag != 2) {
-        if (live) txt(L.total, TX(L"\u25CF EN VIVO"), DT_RIGHT, RGB(255, 110, 104));
-        else txt(L.total, dur > 0 ? fmtTime(dur) : L"--:--", DT_RIGHT, RGB(255, 255, 255));
-    }
+    if (live) txt(L.total, TX(L"\u25CF EN VIVO"), DT_RIGHT, RGB(255, 110, 104));
+    else txt(L.total, dur > 0 ? fmtTime(dur) : L"--:--", DT_RIGHT, RGB(255, 255, 255));
 }
 
 // velocidad desde la posicion del mouse sobre el deslizador (mismo control oculto y misma escala que el panel normal)
@@ -5728,7 +6086,7 @@ static void fsMouseMove(HWND h, POINT p) {
     GetClientRect(h, &cr);
     const FsL L = fsLayout(cr.right, cr.bottom);
     if (p.x != g_fsLastPos.x || p.y != g_fsLastPos.y) { g_fsLastPos = p; fsShow(); }
-    const bool volz = g_fsVisible && PtInRect(&L.volZone, p);
+    const bool volz = g_fsVisible && (PtInRect(&L.vol, p) || (g_fsVolHover && PtInRect(&L.volPop, p)));
     const bool volHover = volz || g_fsDrag == 2;
     const bool spdHover = g_fsVisible && (PtInRect(&L.spd, p) || (g_fsSpdHover && PtInRect(&L.spdPop, p)) || g_fsDrag == 3);
     int hot = 0;
@@ -5874,32 +6232,51 @@ static void paintAll(HDC dc, HWND hwnd, int W, int H) {
         paintToast(dc, W, H);
         return;
     }
-    RECT all = { 0, 0, W, H };
-    fillRect(dc, all, C_BG);
-    paintCaption(dc, hwnd, W);
+    // solo se pinta lo que toca la region sucia: un cuadro de video no debe repintar la franja, la onda ni las listas
+    RECT cb = { 0, 0, W, H };
+    GetClipBox(dc, &cb);
+    auto need = [&](const RECT& r) { RECT t; return r.right > r.left && r.bottom > r.top && IntersectRect(&t, &cb, &r) != 0; };
+    fillRect(dc, cb, C_BG);
+    const RECT capR = { 0, 0, W, CAP_H }, bandR = { 0, CAP_H, W, CAP_H + BAND_H };
+    if (need(capR)) paintCaption(dc, hwnd, W);
+    if (need(bandR)) {
     for (int i = 0; i < BAND_H; i++) {   // franja metalica oscura
         RECT row = { 0, CAP_H + i, W, CAP_H + i + 1 };
         fillRect(dc, row, bandColorAt(i));
     }
     paintCircuits(dc, CAP_H);
-    paintVideo(dc);
-    if (expandBtnVisible()) paintExpandBtn(dc);
-    paintWave(dc);
-    if (g_cover && g_coverRect.right > g_coverRect.left) {   // portada del tema
+    {   // separadores finos entre grupos de botones
+        Graphics g(dc);
+        Pen sepP(Gdiplus::Color(120, 150, 156, 176), 1.f);
+        if (g_sepA > 0) g.DrawLine(&sepP, (float)g_sepA, (float)(CAP_H + 12), (float)g_sepA, (float)(CAP_H + BAND_H - 12));
+        if (g_sepB > 0) g.DrawLine(&sepP, (float)g_sepB, (float)(CAP_H + 12), (float)g_sepB, (float)(CAP_H + BAND_H - 12));
+        g.Flush();
+    }
+    }
+    if (need(g_videoRect)) { paintVideo(dc); if (expandBtnVisible()) paintExpandBtn(dc); }
+    if (need(g_waveRect)) paintWave(dc);
+    RECT covInfl = g_coverRect;
+    InflateRect(&covInfl, 10, 10);
+    if (g_cover && g_coverRect.right > g_coverRect.left && need(covInfl)) {   // portada del tema
         Graphics g(dc);
         g.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
         g.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
         const float cx = (float)g_coverRect.left, cy = (float)g_coverRect.top, cs = (float)(g_coverRect.right - g_coverRect.left);
         GraphicsPath cp;
-        rrPath(cp, cx, cy, cs, cs, 8.f);
+        rrPath(cp, cx, cy, cs, cs, 12.f);
+        for (int i = 0; i < 3; i++) {   // brillo suave alrededor
+            Pen gp(Gdiplus::Color((BYTE)(30 - i * 8), 110, 150, 255), 8.f - i * 2.5f);
+            g.DrawPath(&gp, &cp);
+        }
         g.SetClip(&cp);
         g.DrawImage(g_cover, Gdiplus::RectF(cx, cy, cs, cs));
         g.ResetClip();
-        Pen bp(Col(RGB(86, 92, 102)), 1.f);
+        Gdiplus::LinearGradientBrush cbd(PointF(cx, cy), PointF(cx + cs, cy + cs), Gdiplus::Color(255, 70, 205, 255), Gdiplus::Color(255, 214, 80, 240));
+        Pen bp(&cbd, 2.2f);
         g.DrawPath(&bp, &cp);
         g.Flush();
     }
-    if (g_spdRect.right > g_spdRect.left) {
+    if (g_spdRect.right > g_spdRect.left && need(g_spdRect)) {
         const RECT& pr = g_spdRect;
         float x = pr.left + 0.5f, y = pr.top + 0.5f, w = (float)(pr.right - pr.left) - 1.f, h = (float)(pr.bottom - pr.top) - 1.f;
         {
@@ -5930,7 +6307,7 @@ static void paintAll(HDC dc, HWND hwnd, int W, int H) {
         DrawText(dc, L"3x", -1, &c2, DT_RIGHT | DT_SINGLELINE);
     }
     paintTicks(dc, hwnd);
-    if (g_panelRect.right > g_panelRect.left) {
+    if (g_panelRect.right > g_panelRect.left && need(g_panelRect)) {
         const RECT& pr = g_panelRect;
         float x = (float)pr.left + 0.5f, y = (float)pr.top + 0.5f, w = (float)(pr.right - pr.left) - 1.f, h = (float)(pr.bottom - pr.top) - 1.f;
         {
@@ -5948,6 +6325,7 @@ static void paintAll(HDC dc, HWND hwnd, int W, int H) {
             }
             const float hh = 36.f;
             Gdiplus::LinearGradientBrush gb(PointF(x, y), PointF(x + w, y), hdrColAt(0.f), hdrColAt(1.f));
+            hdrSetStops(gb);
             if (g_plCollapsed) {   // oculta: la barra se redondea por completo, oscura y con un borde inferior degradado
                 GraphicsPath cp;
                 rrPath(cp, x, y, w, hh - 1.f, 16.f);
@@ -5971,6 +6349,7 @@ static void paintAll(HDC dc, HWND hwnd, int W, int H) {
                 const float x0 = (float)pr.left, w0 = (float)(pr.right - pr.left), y0 = (float)pr.top;   // al pixel: alineada con las listas de abajo
                 Gdiplus::LinearGradientBrush gb2(PointF(x0, y0), PointF(x0 + w0, y0), hdrColAt(0.f), hdrColAt(1.f));
                 gb2.SetWrapMode(Gdiplus::WrapModeTileFlipX);
+                hdrSetStops(gb2);
                 GraphicsPath hp;
                 hp.AddArc(x0, y0, 24.f, 24.f, 180, 90);
                 hp.AddArc(x0 + w0 - 24.f, y0, 24.f, 24.f, 270, 90);
@@ -6306,8 +6685,12 @@ static void onTimer() {
     const wchar_t* st = g_state == ST_PLAYING ? TX(L"  [Reproduciendo]") : g_state == ST_PAUSED ? TX(L"  [Pausa]") : TX(L"  [Detenido]");
     t += st;
     if (g_mgStatusUntil && (int)(GetTickCount() - g_mgStatusUntil) > 0) { g_mgStatus.clear(); g_mgStatusUntil = 0; }
-    if (!g_mgStatus.empty()) t += L"   " + g_mgStatus;
-    if (!g_status.empty()) t += L"   " + g_status;
+    std::wstring extra = g_mgStatus;   // avisos (MiauGain, capturas...)
+    if (!g_status.empty()) extra += (extra.empty() ? L"" : L"   ") + g_status;
+    const bool oneRow = g_cover == nullptr;   // fila unica: el aviso no cabe junto al tiempo; va al lado de "Pico" si el medidor esta apagado
+    const bool extraBelow = oneRow && !g_peakOn.load();
+    if (!extra.empty() && !extraBelow) t += L"   " + extra;
+    { static bool lastLongT = false; const bool lt = g_duration.load() >= 3600.0; if (lt != lastLongT) { lastLongT = lt; if (!g_cover && !g_fullscreen) relayout(); } }
     wchar_t cur[512];
     GetWindowText(g_time, cur, 512);
     if (t != cur) SetWindowText(g_time, t.c_str());
@@ -6318,7 +6701,7 @@ static void onTimer() {
     float pn = g_peakNow.exchange(0.f);
     g_peakHold = std::max(pn, g_peakHold * 0.92f);
     wchar_t b[160];
-    if (!g_peakOn.load()) b[0] = 0;
+    if (!g_peakOn.load()) { if (extraBelow) wcsncpy(b, extra.c_str(), 159), b[159] = 0; else b[0] = 0; }
     else if (g_peakHold > 0.0001f) {
         float db = 20.f * log10f(g_peakHold);
         if (g_peakHold > 1.0f) swprintf(b, 160, TX(L"Pico: %+.1f dBFS  \u00a1satura!"), db);
@@ -6360,7 +6743,7 @@ static void onTimer() {
 }
 
 // ------------------------------------------------------------ ventana "Acerca de"
-#define APP_VERSION L"2.0.1"
+#define APP_VERSION L"2.1"
 static const wchar_t* kAboutClass = L"MiauAbout";
 static const wchar_t* kSiteUrl = L"https://ia21.cc";
 static const wchar_t* kKofiUrl = L"https://ko-fi.com/miauapps";
@@ -7116,6 +7499,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         mkBtn(h, TX(L"Stop"), ID_STOP, x, 90);
         mkBtn(h, L">|", ID_NEXT, x, 52);
         g_time = mkStatic(h, ID_TIME);
+        SetWindowLongPtr(g_time, GWL_STYLE, GetWindowLongPtr(g_time, GWL_STYLE) | SS_ENDELLIPSIS);   // si el aviso no cabe, termina en "..."
         g_volTxt = mkStatic(h, ID_VOLTXT);
         SetWindowText(g_volTxt, TX(L"Volumen:"));
         g_vol = mkSlider(h, ID_VOL, 0, 100, 100, 0);   // sin marcas
@@ -7142,11 +7526,12 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             HWND rb = mkBtn(g_gainPop, L"+0 dB", ID_RESET, 0, 54);
             MoveWindow(rb, 186, 8, 54, 26, TRUE);
         }
-        g_limit = mkBtn(h, TX(L"Limitador suave"), ID_LIMIT, 0, 190);
+        // el limitador suave ya no tiene casilla en la ventana: se activa en Configuracion > Limitador suave
         g_peakChk = mkBtn(h, TX(L"Pico"), ID_PEAKON, 0, 76);
         mkBtn(h, TX(L"Lista"), ID_LISTBTN, 0, 52);
         mkBtn(h, TX(L"Salida"), ID_OUTBTN, 0, 52);
         mkBtn(h, TX(L"Acerca de"), ID_ABOUT, 0, 38);
+        mkBtn(h, TX(L"Ecualizador"), ID_EQBTN, 0, 38);
         mkBtn(h, TX(L"Capturar fotograma"), ID_SNAP, 0, 34);
         mkBtn(h, TX(L"Abrir carpeta de capturas"), ID_SNAPDIR, 0, 34);
         mkBtn(h, TX(L"Configuración"), ID_SNAPOPT, 0, 34);
@@ -7157,7 +7542,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         g_plSave = mkBtn(h, TX(L"Guardar playlist"), ID_PLSAVE, 0, 28);
         g_plMore = mkBtn(h, TX(L"M\u00e1s opciones"), ID_PLMORE, 0, 28);
         g_plCol = mkBtn(h, TX(L"Modo oscuro de las listas"), ID_PLCOL, 0, 28);
-        g_plEnd = mkBtn(h, TX(L"Ocultar o mostrar las listas"), ID_PLEND, 0, 28);
+        g_plEnd = mkBtn(h, TX(L"Cerrar la lista"), ID_PLEND, 0, 28);   // la "x" del extremo derecho de la lista flotante sobre el video
         mkBtn(h, L"1.00x", ID_SPEED, 0, 80);
         mkBtn(h, L"1x", ID_SPDRESET, 0, 56);
         g_spd = mkSlider(h, ID_SPD, -100, 100, 0, 50);   // escala logaritmica: 3^(pos/100) => 0.33x .. 3x
@@ -7168,7 +7553,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             HWND tip = CreateWindowEx(WS_EX_TOPMOST, TOOLTIPS_CLASS, nullptr, WS_POPUP | TTS_ALWAYSTIP, 0, 0, 0, 0, h, nullptr, nullptr, nullptr);
             struct TipDef { int id; const wchar_t* t; } tt[] = { { ID_OPEN, TX(L"Abrir archivos") }, { ID_STOP, TX(L"Detener") }, { ID_PREV, TX(L"Anterior") }, { ID_NEXT, TX(L"Siguiente") },
                 { ID_PLSAVE, TX(L"Guardar la lista actual como playlist") }, { ID_SNAP, TX(L"Capturar fotograma") }, { ID_SNAPDIR, TX(L"Abrir carpeta de capturas") }, { ID_SNAPOPT, TX(L"Configuración") }, { ID_ABOUT, TX(L"Acerca de MiauPlayer") }, { ID_NETURL, TX(L"Abrir ruta de red (RTSP, HTTP\u2026)") }, { ID_PLNEW, TX(L"Lista nueva (vac\u00eda la lista actual)") }, { ID_PLIMP, TX(L"Importar playlist (.txt)") }, { ID_PLEXP, TX(L"Exportar la lista actual a .txt") }, { ID_PLMORE, TX(L"M\u00e1s opciones (importar / exportar)") }, { ID_PLCOL, TX(L"Modo oscuro de las listas") }, { ID_PLEND, TX(L"Ocultar o mostrar las listas") }, { ID_FOLDER, TX(L"Abrir carpeta") }, { ID_PLAY, TX(L"Reproducir / Pausa") },
-                { ID_LISTBTN, TX(L"Lista de reproducci\u00f3n") }, { ID_OUTBTN, TX(L"Salida de audio") }, { ID_MUTE, TX(L"Silenciar / activar el sonido") }, { ID_GAINPILL, TX(L"Ajustar la ganancia") }, { ID_EQV0, TX(L"Restablecer a 0 dB") }, { ID_EQV1, TX(L"Restablecer a 0 dB") }, { ID_EQV2, TX(L"Restablecer a 0 dB") }, { ID_SPEED, TX(L"Velocidad de reproducci\u00f3n") } };
+                { ID_LISTBTN, TX(L"Lista de reproducci\u00f3n") }, { ID_OUTBTN, TX(L"Salida de audio") }, { ID_MUTE, TX(L"Silenciar / activar el sonido") }, { ID_GAINPILL, TX(L"Ajustar la ganancia") }, { ID_EQBTN, TX(L"Mostrar u ocultar el ecualizador") }, { ID_PLEND, TX(L"Cerrar la lista") }, { ID_EQV0, TX(L"Restablecer a 0 dB") }, { ID_EQV1, TX(L"Restablecer a 0 dB") }, { ID_EQV2, TX(L"Restablecer a 0 dB") }, { ID_SPEED, TX(L"Velocidad de reproducci\u00f3n") } };
             if (tip)
                 for (auto& e : tt) {
                     TOOLINFO ti = { sizeof(ti) };
@@ -7180,6 +7565,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 }
         }
         g_peakTxt = mkStatic(h, ID_PEAKTXT);
+        SetWindowLongPtr(g_peakTxt, GWL_STYLE, GetWindowLongPtr(g_peakTxt, GWL_STYLE) | SS_ENDELLIPSIS);
         int ids[3] = { ID_BASS, ID_MID, ID_TREBLE };
         for (int i = 0; i < 3; i++) {
             g_eqTxt[i] = mkStatic(h, ID_EQTXT0 + i);
@@ -7253,9 +7639,15 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         hideGainPop();
         return DefWindowProc(h, m, w, l);
     case WM_SIZE:
+        hideCoverTip();
         hideGainPop();
         layout(LOWORD(l), HIWORD(l));
         InvalidateRect(h, nullptr, FALSE);
+        {   // al volver de minimizado se fuerza el repintado de todos los controles (evita botones ocultos o cuadros en blanco)
+            static bool wasMin = false;
+            if (w == SIZE_MINIMIZED) wasMin = true;
+            else if (wasMin) { wasMin = false; RedrawWindow(h, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW); }
+        }
         return 0;
     case WM_ENTERSIZEMOVE:
         g_liveSize = true;
@@ -7443,7 +7835,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         if (g_listFloat && !PtInRect(&g_panelRect, p)) { g_listFloat = false; closedPanel = true; relayout(); }
         int cb = capButtonAt(p.x, p.y, cr.right);
         if (cb >= 0) { g_capDown = cb; SetCapture(h); return 0; }
-        if (g_cover && PtInRect(&g_coverRect, p)) { showCoverWin(); return 0; }   // clic en la portada: se muestra en grande
+        if (g_cover && PtInRect(&g_coverRect, p)) { hideCoverTip(); showCoverWin(); return 0; }   // clic en la portada: se muestra en grande
         if (g_hasVideo && !closedPanel && PtInRect(&g_videoRect, p) && !(g_listFloat && PtInRect(&g_panelRect, p))) {
             videoClickPause();   // clic sobre el video: pausa / reanuda
             return 0;
@@ -7458,6 +7850,11 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_MOUSEMOVE: {
         POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
         if (g_fullscreen) { fsMouseMove(h, p); return 0; }
+        {   // portada: al pasar el mouse se muestran sus datos a la derecha
+            const bool oc = g_cover && PtInRect(&g_coverRect, p);
+            if (oc && !g_coverTip) { showCoverTip(); TRACKMOUSEEVENT tc = { sizeof(tc), TME_LEAVE, h, 0 }; TrackMouseEvent(&tc); }
+            else if (!oc && g_coverTip) hideCoverTip();
+        }
         {
             const RECT er = expandBtnRect();
             const bool eh = expandBtnVisible() && PtInRect(&er, p);
@@ -7480,10 +7877,30 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         return 0;
     }
     case WM_MOUSELEAVE:
+        hideCoverTip();
         if (g_fullscreen) { if (g_fsHot || g_fsVolHover || g_fsSpdHover) { g_fsHot = 0; g_fsVolHover = false; g_fsSpdHover = false; fsInvalidateBar(); } return 0; }
         if (g_expHot) { g_expHot = false; const RECT er = expandBtnRect(); InvalidateRect(h, &er, FALSE); }
         if (g_capHot != -1) { g_capHot = -1; RECT cap = { 0, 0, 4000, CAP_H }; InvalidateRect(h, &cap, FALSE); }
         return 0;
+    case WM_RBUTTONUP: {   // clic derecho sobre el video: mostrar la lista e informacion de la pista
+        POINT p = { (short)LOWORD(l), (short)HIWORD(l) };
+        if (g_fullscreen) return 0;   // en pantalla completa no hay menu
+        if (!g_hasVideo || !PtInRect(&g_videoRect, p)) break;
+        if (g_listFloat && PtInRect(&g_panelRect, p)) break;
+        hideCoverTip();
+        HMENU mn = CreatePopupMenu();
+        AppendMenu(mn, MF_STRING, 1, g_listFloat ? TX(L"Ocultar lista de reproducci\u00f3n") : TX(L"Mostrar lista de reproducci\u00f3n"));
+        const bool canInfo = g_cur >= 0 && g_cur < (int)g_playlist.size() && !isUrl(g_playlist[g_cur]);
+        AppendMenu(mn, MF_STRING | (canInfo ? 0 : MF_GRAYED), 2, TX(L"Informaci\u00f3n de la pista"));
+        ClientToScreen(h, &p);
+        SetForegroundWindow(h);
+        const int cmd = TrackPopupMenu(mn, TPM_RETURNCMD | TPM_RIGHTBUTTON, p.x, p.y, 0, h, nullptr);
+        DestroyMenu(mn);
+        PostMessage(h, WM_NULL, 0, 0);
+        if (cmd == 1) { g_listFloat = !g_listFloat; relayout(); }
+        else if (cmd == 2) showTrackInfo(g_cur);
+        return 0;
+    }
     case WM_LBUTTONUP: {
         if (g_fullscreen || g_fsDrag) { fsMouseUp(); return 0; }
         if (g_capDown >= 0) {
@@ -7550,6 +7967,8 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             g_cover = r->cover;
             r->cover = nullptr;
             g_metaText = r->text;
+            g_metaArtist = r->artist; g_metaAlbum = r->album; g_metaTitle = r->title.empty() ? r->text : r->title;
+            hideCoverTip();
             if (hadCover != (g_cover != nullptr)) relayout();
             InvalidateRect(h, nullptr, FALSE);
         }
@@ -7620,6 +8039,25 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case ID_LIMIT: g_limiter = !g_limiter.load(); InvalidateRect(g_limit, nullptr, FALSE); break;
         case ID_OUTBTN: if (GetTickCount() - g_outMenuClosedOnBtn > 500) showOutputMenu(); break;
         case ID_SPEED: g_spdOpen = !g_spdOpen; relayout(); break;
+        case ID_EQBTN: {
+            RECT wr;
+            GetWindowRect(g_hwnd, &wr);
+            const int h0 = (int)(wr.bottom - wr.top), w0 = (int)(wr.right - wr.left);
+            g_eqOpen = !g_eqOpen;
+            if (!g_fullscreen && !IsZoomed(g_hwnd) && !IsIconic(g_hwnd)) {
+                const int need = minOuterH(g_hwnd, g_plCollapsed && !g_hasVideo.load());
+                if (g_eqOpen) {   // si la ventana tuvo que crecer para el ecualizador, se recuerda el alto anterior
+                    if (h0 < need) { g_eqBefore = h0; g_eqAfter = need; SetWindowPos(g_hwnd, nullptr, 0, 0, w0, need, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE); }
+                    else g_eqBefore = 0;
+                } else {
+                    if (g_eqBefore > 0 && h0 == g_eqAfter) SetWindowPos(g_hwnd, nullptr, 0, 0, w0, std::max(g_eqBefore, need), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                    g_eqBefore = 0;
+                }
+            }
+            relayout();
+            InvalidateRect(GetDlgItem(g_hwnd, ID_EQBTN), nullptr, FALSE);
+            break;
+        }
         case ID_SPDRESET: resetSpeed(); break;
         case ID_PLSAVE: doSavePlaylist(); break;
         case ID_ABOUT: showAbout(); break;
@@ -7631,7 +8069,7 @@ static LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case ID_PLNEW: doNewList(); break;
         case ID_PLEXP: doExportCurrent(); break;
         case ID_PLCOL: setPlDark(!g_plDark); break;
-        case ID_PLEND: break;
+        case ID_PLEND: g_listFloat = false; relayout(); break;   // cierra la lista flotante (solo existe en modo video)
         case ID_PLMORE: if (GetTickCount() - g_moreMenuClosedOnBtn > 500) showMoreMenu(); break;
         case ID_LISTBTN: g_listFloat = !g_listFloat; relayout(); break;
         case ID_PEAKON: g_peakOn = !g_peakOn.load(); InvalidateRect(g_peakChk, nullptr, FALSE); break;
@@ -7729,6 +8167,7 @@ static void crashTerminate() {
 }
 
 int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
+    timeBeginPeriod(1);   // temporizador de 1 ms: los cuadros de video se muestran en su momento exacto
     // linea de comandos:  MiauPlayer.exe [/add] ruta1 [ruta2 ...]   (/add = anadir a la lista sin interrumpir)
     bool addMode = false;
     std::wstring langArg;
@@ -7751,6 +8190,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
     initLanguage(langArg);
     loadCaptureDir();
     { DWORD rv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"ReplayGain", rv) && rv <= 2) g_rgMode = (int)rv; }
+    { DWORD lv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"Limiter", lv)) g_limiter = lv != 0; }
     { DWORD rv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"AudioBuf", rv) && rv <= 2) g_audioBuf = (int)rv; }
     // instancia unica: si ya hay un MiauPlayer abierto, le pasamos los archivos y salimos
     HANDLE singleMutex = CreateMutexW(nullptr, FALSE, L"Local\\MiauPlayer.SingleInstance");
@@ -7810,7 +8250,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
     { DWORD cv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"PlaylistDark", cv)) g_plDark = cv != 0; }   // el modo "ocultar lista" ya no existe
     { DWORD sv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"MiauSilence", sv)) g_silOn = sv != 0; }
     { DWORD lv = 0; if (regGetDword(HKEY_CURRENT_USER, L"Software\\MiauPlayer", L"MiauSilenceLevel", lv)) g_silLvl = (lv == 26) ? 26 : 32; }
-    g_expandH = MIN_H_FULL;
+    g_expandH = minFullH();
     // la ventana se abre ya en el tamano minimo permitido
     const int winW = std::min(MIN_W, (int)(wa.right - wa.left) - 16);
     const int winH = std::min(minOuterH(nullptr, g_plCollapsed), (int)(wa.bottom - wa.top) - 16);
@@ -7830,6 +8270,7 @@ int WINAPI wWinMain(HINSTANCE hi, HINSTANCE, PWSTR, int show) {
         DispatchMessage(&msg);
     }
     Gdiplus::GdiplusShutdown(g_gdipToken);
+    timeEndPeriod(1);
     OleUninitialize();
     return 0;
 }
