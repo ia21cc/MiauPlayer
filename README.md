@@ -9,7 +9,7 @@ Reproductor de **audio y video** para Windows, ligero y con interfaz dibujada a 
 Interfaz en espanol, ingles y portugues. Sin cuentas, sin anuncios, sin telemetria.
 
 <p align="center">
-  <img src="docs/img/reproductor.png" alt="MiauPlayer reproduciendo una pista de audio" width="560">
+  <img src="docs/img/reproductor2.png" alt="MiauPlayer reproduciendo una pista de audio" width="560">
 </p>
 
 ## Que hace
